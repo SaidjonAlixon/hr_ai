@@ -935,9 +935,7 @@
 }
 
 /* Rasmlar: qora fon olib tashlanadi */
-.app-qorbobo img,
-.app-qorbobo--behind .app-qorbobo__chap,
-.app-qorbobo--behind .app-qorbobo__ong {
+.app-qorbobo img {
   display: block;
   height: 100%;
   width: auto;
@@ -953,12 +951,7 @@
 
 .app-qorbobo--behind .app-qorbobo__chap,
 .app-qorbobo--behind .app-qorbobo__ong {
-  height: clamp(8.5rem, 24vh, 16.5rem);
-  max-width: min(24vw, 15rem);
   opacity: 0.55;
-  object-fit: contain;
-  object-position: bottom center;
-  mix-blend-mode: screen;
 }
 
 .app-qorbobo__hit {

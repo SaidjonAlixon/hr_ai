@@ -78,6 +78,7 @@ import hikvisionRouter from "./hikvision";
 import adminAiCallsRouter from "./admin-ai-calls";
 import adminApiTokensRouter from "./admin-api-tokens";
 import openApiV1Router from "./open-api-v1";
+import sovgaRouter from "./sovga";
 
 const router: IRouter = Router();
 
@@ -88,6 +89,7 @@ router.use(healthRouter);
 router.use(disciplineRouter);
 router.use(explanationLettersRouter);
 router.use(malumotnomaRouter);
+router.use(sovgaRouter);
 router.use(scannerDocsRouter);
 router.use(abetRouter);
 router.use(customerRatingsRouter);

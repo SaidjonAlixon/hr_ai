@@ -6,6 +6,7 @@ import {
   tilakLines,
 } from '@/lib/sovga-tilaklar';
 import { pickSovgaPromo, promoById, type SovgaPromo } from '@/lib/sovga-promokodlar';
+import { reportSovgaOpen } from '@/lib/sovga-api';
 
 export const SOVGA_STORAGE_KEY = 'vhr-sovga-v4';
 export const SOVGA_DEFER_SESSION_KEY = 'vhr-sovga-deferred';
@@ -226,6 +227,7 @@ export function openSovgaGift(userKey: string, store: SovgaStore): SovgaStore {
     history,
   };
   saveSovgaStore(userKey, next);
+  reportSovgaOpen(entry, userKey);
   try {
     sessionStorage.removeItem(SOVGA_DEFER_SESSION_KEY);
   } catch {

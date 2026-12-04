@@ -143,6 +143,7 @@ import {
   normalizeUserRole,
   userRoleLabel,
   isHrManager,
+  isSbRole,
 } from "../../lib/roles";
 import {
   type DavomatStaffFilter,
@@ -405,6 +406,17 @@ const STATUS_ROW: Record<string, string> = {
 const EXCUSED_ROW = "bg-teal-50/40 dark:bg-teal-500/10";
 const EXCUSED_STYLE =
   "border-teal-400 bg-teal-500/15 text-teal-950 dark:border-teal-400/60 dark:bg-teal-500/20 dark:text-teal-200";
+
+/** Sababli / oddiy izoh matni — SB ko‘rishi uchun excuseNote yoki notes */
+function dayNoteText(day?: {
+  excused?: boolean;
+  excuseNote?: string | null;
+  notes?: string | null;
+} | null): string {
+  if (!day) return "";
+  if (day.excused) return String(day.excuseNote || day.notes || "").trim();
+  return String(day.notes || "").trim();
+}
 
 function StatusPill({
   status,
@@ -736,7 +748,8 @@ export default function DavomatPage() {
   const canReset = canResetDavomatManual(user);
   const canExcuse = canMarkDavomatExcuse(user);
   const canSchedule = canSetEmployeeSchedule(user?.role);
-  const canSeeNotes = canViewDavomatNotes(user);
+  /** SB + bosh admin — sababli / erta-ketish izohlari */
+  const canSeeNotes = canViewDavomatNotes(user) || isSbRole(user?.role);
   const canChecklist = canViewChecklistStatus(user?.role);
 
   const [section, setSection] = useState<Section>(() => sectionFromLocation(location, urlSearch) ?? "schedule");
@@ -1460,7 +1473,7 @@ export default function DavomatPage() {
     setNoteView({
       fullName,
       workDate,
-      notes: (day.excused ? day.excuseNote || day.notes : day.notes)?.trim() || "",
+      notes: dayNoteText(day),
       excused: Boolean(day.excused),
       status: day.status,
       excusedByName: day.excusedByName || null,
@@ -2987,14 +3000,14 @@ export default function DavomatPage() {
                                   : undefined
                               }
                             />
-                            {canSeeNotes && day!.excused && day!.excuseNote ? (
+                            {canSeeNotes && day!.excused && dayNoteText(day) ? (
                               <button
                                 type="button"
                                 className="mt-1 block max-w-[12rem] truncate text-left text-[11px] font-medium text-teal-800 dark:text-teal-200"
-                                title={day!.excuseNote}
+                                title={dayNoteText(day)}
                                 onClick={() => openDayNote(emp.fullName, selectedDay, day!)}
                               >
-                                {day!.excuseNote}
+                                {dayNoteText(day)}
                               </button>
                             ) : null}
                           </td>
@@ -3088,7 +3101,7 @@ export default function DavomatPage() {
                           </td>
                           {canSeeNotes ? (
                             <td className="px-1 py-2 text-center">
-                              {day!.notes?.trim() ? (
+                              {dayNoteText(day) ? (
                                 <Button
                                   type="button"
                                   size="sm"
@@ -3348,14 +3361,14 @@ export default function DavomatPage() {
                                     : undefined
                                 }
                               />
-                              {canSeeNotes && d.excused && d.excuseNote ? (
+                              {canSeeNotes && d.excused && dayNoteText(d) ? (
                                 <button
                                   type="button"
                                   className="mt-1 block max-w-[12rem] truncate text-left text-[11px] font-medium text-teal-800 dark:text-teal-200"
-                                  title={d.excuseNote}
+                                  title={dayNoteText(d)}
                                   onClick={() => openDayNote(detailEmployee.fullName, d.date, d)}
                                 >
-                                  {d.excuseNote}
+                                  {dayNoteText(d)}
                                 </button>
                               ) : null}
                             </td>
@@ -3376,7 +3389,7 @@ export default function DavomatPage() {
                             </td>
                             {canSeeNotes ? (
                               <td className="px-1 py-2 text-center">
-                                {d.notes?.trim() ? (
+                                {dayNoteText(d) ? (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -4224,8 +4237,8 @@ function PeriodAttendanceGrid({
                       </td>
                       {dates.map((date) => {
                         const day = daysByDate.get(date);
-                        const noteText = canSeeNotes ? day?.notes?.trim() : "";
-                        const canOpenNote = Boolean(day && (day.excused || noteText) && onViewNote);
+                        const noteText = canSeeNotes ? dayNoteText(day) : "";
+                        const canOpenNote = Boolean(day && canSeeNotes && (day.excused || noteText) && onViewNote);
                         return (
                           <td key={date} className="px-1 py-1 align-middle">
                             <WeekCell
@@ -4299,11 +4312,13 @@ function dayCellTooltip(
   }
   if (day.excused) {
     lines.unshift("Sababli (jarimasiz)");
-    if (canSeeNotes && day.excuseNote?.trim()) lines.push(`Izoh: ${day.excuseNote.trim()}`);
+    const note = canSeeNotes ? dayNoteText(day) : "";
+    if (note) lines.push(`Izoh: ${note}`);
     if (canSeeNotes && day.excusedByName) lines.push(`Kim belgilagan: ${day.excusedByName}`);
     if (canSeeNotes && day.excusedAt) lines.push(`Qachon belgilangan: ${formatExcuseStamp(day.excusedAt)}`);
-  } else if (canSeeNotes && day.notes?.trim()) {
-    lines.push(`Izoh: ${day.notes.trim()}`);
+  } else if (canSeeNotes) {
+    const note = dayNoteText(day);
+    if (note) lines.push(`Izoh: ${note}`);
   }
   if (day.overtimeLabel && day.overtimeLabel !== "—") {
     lines.push(`+${day.overtimeLabel}`);
@@ -4349,9 +4364,7 @@ function WeekCell({
     (hasIn || hasOut || status === "incomplete");
   const subline = day ? weekCellSublineParts(day) : null;
   const interactive = Boolean(onClick);
-  const hasNote = Boolean(
-    canSeeNotes && ((excused && day?.excuseNote) || day?.notes?.trim()),
-  );
+  const hasNote = Boolean(canSeeNotes && dayNoteText(day));
   const clickable = interactive || Boolean(onExcuse) || Boolean(onSchedule) || Boolean(onNoteClick);
 
   return (

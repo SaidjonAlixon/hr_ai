@@ -78,6 +78,7 @@ const YordamPage = lazyPage('/yordam', () => import('./pages/yordam'));
 const AdminTushuntirishXatlariPage = lazyPage('/admin/tushuntirish-xatlari', () => import('./pages/admin/tushuntirish-xatlari'));
 const AdminMalumotnomaPage = lazyPage('/admin/malumotnoma', () => import('./pages/admin/malumotnoma'));
 const AdminJarimalarPage = lazyPage('/admin/jarimalar', () => import('./pages/admin/jarimalar'));
+const AdminSovgaPage = lazyPage('/admin/sovga', () => import('./pages/admin/sovga'));
 const TushuntirishXatimPage = lazyPage('/tushuntirish-xatim', () => import('./pages/tushuntirish-xatim'));
 const MlVerifyPage = lazyPage([], () => import('./pages/ml-verify'));
 const AbetPage = lazyPage('/abet', () => import('./pages/abet'));
@@ -388,6 +389,7 @@ function Router() {
       <ProtectedRoute path="/admin/tushuntirish-xatlari" component={AdminTushuntirishXatlariPage} />
       <ProtectedRoute path="/admin/malumotnoma" component={AdminMalumotnomaPage} />
       <ProtectedRoute path="/admin/jarimalar" component={AdminJarimalarPage} />
+      <ProtectedRoute path="/admin/sovga" component={AdminSovgaPage} />
       <ProtectedRoute path="/tushuntirish-xatim" component={TushuntirishXatimPage} />
       <ProtectedRoute path="/abet" component={AbetPage} />
       <ProtectedRoute path="/mijozlar-baholashi" component={MijozlarBaholashiPage} />

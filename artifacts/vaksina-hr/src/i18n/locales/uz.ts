@@ -72,6 +72,7 @@ export const uz: Messages = {
   "nav.taskAnalytics": "Topshiriqlar tahlili",
   "nav.reminders": "Eslatmalarim",
   "nav.sovga": "Sovg'a",
+  "nav.sovgaAdmin": "Sovg'a hisobot",
   "nav.chat": "Chat",
   "nav.org": "Tashkiliy tuzilma",
   "nav.requests": "Arizalar",

@@ -279,6 +279,7 @@ const NAV_SECTIONS: {
       '/admin/ai-telefon',
       '/admin/api-tokens',
       '/admin/api-devor',
+      '/admin/sovga',
       '/admin/qurilmalar',
       '/admin/kochma-davomat',
       '/admin/kochma-xarita',
@@ -407,6 +408,7 @@ function linkToNavPath(linkUrl?: string | null): string | null {
   if (path.startsWith('/admin/ai-telefon')) return '/admin/ai-telefon';
   if (path.startsWith('/admin/api-tokens')) return '/admin/api-tokens';
   if (path.startsWith('/admin/api-devor')) return '/admin/api-devor';
+  if (path.startsWith('/admin/sovga')) return '/admin/sovga';
   if (path.startsWith('/admin/qurilmalar')) return '/admin/qurilmalar';
   if (path.startsWith('/admin/kochma-davomat')) return '/admin/kochma-davomat';
   if (path.startsWith('/admin/kochma-xarita')) return '/admin/kochma-xarita';
@@ -1118,6 +1120,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
   const txNav = { name: 'Tushuntirish xatlari', path: '/admin/tushuntirish-xatlari', icon: FileSignature };
   const malumotnomaNav = { name: "Ma'lumotnoma", path: '/admin/malumotnoma', icon: FileBadge2 };
   const jarimaNav = { name: 'Jarimalar', path: '/admin/jarimalar', icon: Receipt };
+  const sovgaAdminNav = { name: "Sovg'a hisobot", path: '/admin/sovga', icon: Gift };
   const txMyNav = { name: 'Tushuntirish xatim', path: '/tushuntirish-xatim', icon: FileSignature };
   const abetNav = { name: 'Abet', path: '/abet', icon: UtensilsCrossed };
   const hisobNav = { name: 'Oylik hisob', path: '/hisobkitob', icon: Calculator };
@@ -1542,6 +1545,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       { name: 'AI Telefon', path: '/admin/ai-telefon', icon: PhoneCall },
       { name: 'API Tokenlar', path: '/admin/api-tokens', icon: KeyRound },
       { name: 'API Devor', path: '/admin/api-devor', icon: Activity },
+      sovgaAdminNav,
       { name: 'Mijozlar baholashi', path: '/mijozlar-baholashi', icon: Star },
       { name: 'Hisobot', path: '/admin/holat', icon: BarChart3 },
       { name: "Bo'limlar", path: '/admin/departments', icon: Settings },

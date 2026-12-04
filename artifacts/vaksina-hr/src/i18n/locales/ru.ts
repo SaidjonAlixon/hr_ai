@@ -72,6 +72,7 @@ export const ru: Messages = {
   "nav.taskAnalytics": "Анализ задач",
   "nav.reminders": "Мои напоминания",
   "nav.sovga": "Подарок",
+  "nav.sovgaAdmin": "Отчёт по подаркам",
   "nav.chat": "Чат",
   "nav.org": "Оргструктура",
   "nav.requests": "Заявки",

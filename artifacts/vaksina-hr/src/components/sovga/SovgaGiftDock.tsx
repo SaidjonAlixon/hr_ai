@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Gift, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation } from 'wouter';
+import { isSbRole } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import { SovgaPromoCard } from '@/components/sovga/SovgaPromoCard';
 import { countdownParts } from '@/lib/sovga-tilaklar';
@@ -40,6 +41,17 @@ export function SovgaGiftDock() {
   const { user } = useAuth();
   const [location] = useLocation();
   const userKey = String(user?.id ?? user?.login ?? 'guest');
+  /** null = hali aniqlanmagan; true = md+ (≥768). SB desktopda quti yashirinadi. */
+  const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
+  const hideForSbDesktop = isSbRole(user?.role) && isDesktop === true;
+
+  useEffect(() => {
+    const mql = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsDesktop(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
 
   const [store, setStore] = useState<SovgaStore>(() => loadSovgaStore(userKey));
   const [deferred, setDeferred] = useState(() => isSovgaDeferred());
@@ -63,6 +75,14 @@ export function SovgaGiftDock() {
   }, [userKey]);
 
   useEffect(() => {
+    if (hideForSbDesktop) {
+      setOverlay(false);
+      setSovgaOverlayOpen(false);
+    }
+  }, [hideForSbDesktop]);
+
+  useEffect(() => {
+    if (hideForSbDesktop) return;
     const id = window.setInterval(() => {
       const t = Date.now();
       setNow(t);
@@ -80,12 +100,16 @@ export function SovgaGiftDock() {
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [userKey]);
+  }, [userKey, hideForSbDesktop]);
 
   useEffect(() => {
+    if (hideForSbDesktop) {
+      setSovgaOverlayOpen(false);
+      return;
+    }
     setSovgaOverlayOpen(overlay);
     return () => setSovgaOverlayOpen(false);
-  }, [overlay]);
+  }, [overlay, hideForSbDesktop]);
 
   const available = isSovgaAvailable(store, now);
   const openedActive = isSovgaOpenedActive(store, now);
@@ -115,6 +139,8 @@ export function SovgaGiftDock() {
   }, []);
 
   const portalTarget = typeof document !== 'undefined' ? document.body : null;
+
+  if (hideForSbDesktop || !portalTarget) return null;
 
   const dockNode = (() => {
     // Hali ochilmagan — quti (Keyin bosilmagan bo‘lsa to‘liq CTA)
@@ -231,7 +257,7 @@ export function SovgaGiftDock() {
     return null;
   })();
 
-  if (!dockNode || !portalTarget) return null;
+  if (!dockNode) return null;
   return createPortal(dockNode, portalTarget);
 }
 

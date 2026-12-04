@@ -63,6 +63,7 @@ const HR_DIREKTOR_BLOCKED_PREFIXES = [
   "/admin/ai-telefon",
   "/admin/api-tokens",
   "/admin/api-devor",
+  "/admin/sovga",
   "/admin/qurilmalar",
   "/admin/kochma-davomat",
   "/admin/kochma-xarita",
@@ -90,7 +91,8 @@ export function hasHrOversightNav(role?: string | null): boolean {
 export const SB_ROLES = ["sb", "sb_boshliq"] as const;
 
 export function isSbRole(role?: string | null): boolean {
-  return role === "sb" || role === "sb_boshliq";
+  const r = normalizeUserRole(role);
+  return r === "sb" || r === "sb_boshliq";
 }
 
 export const REVIZIYA_ROLES = ["revizor", "reviziya_rahbar"] as const;
@@ -311,7 +313,8 @@ export function isBoshAdmin(user?: { role?: string | null; login?: string | null
 }
 
 /**
- * Davomat izohlari — faqat SB (+ bosh admin, o‘zi yozadi).
+ * Davomat izohlari (sababli / erta-ketish) — SB va sb_boshliq.
+ * Bosh admin ham ko‘radi (o‘zi yozadi).
  */
 export function canViewDavomatNotes(
   roleOrUser?: string | null | { role?: string | null; login?: string | null },

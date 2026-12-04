@@ -5,9 +5,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { canManageUsers, userRoleLabel } from '@/lib/roles';
 import {
   fetchSovgaAdminReport,
+  resetSovgaAdminOpens,
   type SovgaAdminOpen,
   type SovgaAdminUser,
 } from '@/lib/sovga-api';
+import { useToast } from '@/hooks/use-toast';
 import { formatPersonName } from '@/lib/person-name';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -89,9 +91,11 @@ function PromoCell({
 
 export default function AdminSovgaPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const allowed = canManageUsers(user?.role);
   const [tab, setTab] = useState<Tab>('opened');
   const [q, setQ] = useState('');
+  const [resetting, setResetting] = useState(false);
 
   const query = useQuery({
     queryKey: ['sovga-admin'],
@@ -99,6 +103,31 @@ export default function AdminSovgaPage() {
     enabled: allowed,
     staleTime: 20_000,
   });
+
+  async function handleReset() {
+    if (resetting) return;
+    const ok = window.confirm(
+      "Barcha ochilgan sovg‘alar 0 bo‘ladi. Xodimlar qayta ochadi — yangi ochilishlar shu yerda ko‘rinadi. Davom etasizmi?",
+    );
+    if (!ok) return;
+    setResetting(true);
+    try {
+      const res = await resetSovgaAdminOpens();
+      await query.refetch();
+      toast({
+        title: "Nolga tashlandi",
+        description: `${res.deleted} ta yozuv o‘chirildi. Xodimlar sahifani yangilab qayta ochadi.`,
+      });
+    } catch (e) {
+      toast({
+        title: "Xato",
+        description: (e as Error)?.message || "Nolga tashlanmadi",
+        variant: "destructive",
+      });
+    } finally {
+      setResetting(false);
+    }
+  }
 
   const qn = q.trim().toLowerCase();
   const byUser = useMemo(() => {
@@ -144,17 +173,29 @@ export default function AdminSovgaPage() {
             Kim ochdi, nima tushdi, qachon — va hali ochmaganlar
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="h-10 gap-1.5 rounded-xl"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw className={cn('h-4 w-4', query.isFetching && 'animate-spin')} />
-          Yangilash
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-10 gap-1.5 rounded-xl"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw className={cn('h-4 w-4', query.isFetching && 'animate-spin')} />
+            Yangilash
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            className="h-10 gap-1.5 rounded-xl"
+            disabled={resetting}
+            onClick={() => void handleReset()}
+          >
+            Ochilishlarni 0 qilish
+          </Button>
+        </div>
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">

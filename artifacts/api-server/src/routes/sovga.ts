@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { canManageUsers } from "../lib/roles";
-import { getSovgaAdminReport, recordSovgaOpen } from "../lib/sovga";
+import { getSovgaAdminReport, recordSovgaOpen, resetAllSovgaOpens } from "../lib/sovga";
 
 const router: IRouter = Router();
 
@@ -57,6 +57,21 @@ router.get("/sovga/admin", requireAuth, async (req: AuthRequest, res): Promise<v
   } catch (err) {
     console.error("GET /sovga/admin error:", err);
     res.status(503).json({ error: "Hisobot yuklanmadi" });
+  }
+});
+
+/** Admin: barcha ochilishlarni 0 — xodimlar qayta ochadi */
+router.post("/sovga/admin/reset", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  if (!canManageUsers(req.userRole)) {
+    res.status(403).json({ error: "Faqat admin uchun" });
+    return;
+  }
+  try {
+    const result = await resetAllSovgaOpens();
+    res.json({ ok: true, deleted: result.deleted });
+  } catch (err) {
+    console.error("POST /sovga/admin/reset error:", err);
+    res.status(503).json({ error: "Nolga tashlanmadi" });
   }
 });
 

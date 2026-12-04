@@ -91,6 +91,13 @@ export function ensureSovgaTable(): Promise<void> {
   return ready;
 }
 
+/** Admin: barcha ochilishlarni 0 qilish */
+export async function resetAllSovgaOpens(): Promise<{ deleted: number }> {
+  await ensureSovgaTable();
+  const { rowCount } = await pool.query(`DELETE FROM sovga_opens`);
+  return { deleted: rowCount ?? 0 };
+}
+
 export async function recordSovgaOpen(input: SovgaOpenInput): Promise<{ id: number; created: boolean }> {
   await ensureSovgaTable();
   const clientId = String(input.clientId || "").trim().slice(0, 120);

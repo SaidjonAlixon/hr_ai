@@ -8,8 +8,9 @@ import {
 import { pickSovgaPromo, promoById, type SovgaPromo } from '@/lib/sovga-promokodlar';
 import { reportSovgaOpen } from '@/lib/sovga-api';
 
-export const SOVGA_STORAGE_KEY = 'vhr-sovga-v4';
-export const SOVGA_DEFER_SESSION_KEY = 'vhr-sovga-deferred';
+/** v5 — barcha ochilishlar qayta boshlanadi (admin nolga tashlaganda) */
+export const SOVGA_STORAGE_KEY = 'vhr-sovga-v5';
+export const SOVGA_DEFER_SESSION_KEY = 'vhr-sovga-deferred-v5';
 
 /** Har bir ochilgan sovg‘a — alohida yozuv */
 export type SovgaHistoryItem = {
@@ -173,12 +174,7 @@ export function loadSovgaStore(userKey: string): SovgaStore {
   try {
     const raw = localStorage.getItem(`${SOVGA_STORAGE_KEY}:${userKey}`);
     if (raw) return normalizeStore(userKey, JSON.parse(raw) as Partial<SovgaStore>);
-    const migrated = migrateFromV3(userKey);
-    if (migrated) {
-      const store = normalizeStore(userKey, migrated);
-      saveSovgaStore(userKey, store);
-      return store;
-    }
+    // v5 — yangi tsikl; eski v3/v4 ochilishlar ko‘chirilmaydi
     return emptySovgaStore(userKey);
   } catch {
     return emptySovgaStore(userKey);

@@ -98,3 +98,7 @@ export function reportSovgaOpen(item: SovgaHistoryItem, userKey?: string): void 
 export function fetchSovgaAdminReport(): Promise<SovgaAdminReport> {
   return apiJson<SovgaAdminReport>('/sovga/admin');
 }
+
+export function resetSovgaAdminOpens(): Promise<{ ok: true; deleted: number }> {
+  return apiJson<{ ok: true; deleted: number }>('/sovga/admin/reset', { method: 'POST' });
+}

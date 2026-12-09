@@ -4,4 +4,4 @@
  * «Yordamchi AI» bo‘limi yashirilgan; backend ham AI_CHAT_ENABLED=0 bilan yopiq.
  * Qayta ochish: shu flagni true qiling + server .env dan AI_CHAT_ENABLED=0 ni olib tashlang.
  */
-export const AI_CHAT_ENABLED = false;
+export const AI_CHAT_ENABLED = true;

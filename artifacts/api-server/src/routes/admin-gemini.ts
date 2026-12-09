@@ -3,8 +3,10 @@ import { requireAuth, type AuthRequest } from "../middlewares/auth";
 import { canManageUsers } from "../lib/roles";
 import {
   getGeminiSettingsPublic,
+  saveAiFeatureFlags,
   saveGeminiSettings,
   testGeminiApiKey,
+  type AiFeatureFlags,
 } from "../lib/gemini-config";
 
 const router: IRouter = Router();
@@ -64,6 +66,27 @@ router.post("/admin/gemini/test", requireAuth, async (req: AuthRequest, res): Pr
   } catch (err) {
     console.error("POST /admin/gemini/test error:", err);
     res.status(503).json({ error: "Tekshirishda xato" });
+  }
+});
+
+/** Admin: AI xizmatlarini alohida yoqish / o'chirish */
+router.patch("/admin/gemini/features", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  if (!canManageUsers(req.userRole)) {
+    res.status(403).json({ error: "Faqat admin uchun" });
+    return;
+  }
+  try {
+    const b = (req.body || {}) as Partial<AiFeatureFlags>;
+    const patch: Partial<AiFeatureFlags> = {};
+    if (typeof b.faceIdAiEnabled === "boolean") patch.faceIdAiEnabled = b.faceIdAiEnabled;
+    if (typeof b.davomatAiEnabled === "boolean") patch.davomatAiEnabled = b.davomatAiEnabled;
+    if (typeof b.platformChatEnabled === "boolean") patch.platformChatEnabled = b.platformChatEnabled;
+    if (typeof b.telegramChatEnabled === "boolean") patch.telegramChatEnabled = b.telegramChatEnabled;
+    const settings = await saveAiFeatureFlags(patch, req.userLogin || `user#${req.userId}`);
+    res.json({ settings });
+  } catch (err) {
+    console.error("PATCH /admin/gemini/features error:", err);
+    res.status(503).json({ error: "AI xizmat holati saqlanmadi" });
   }
 });
 

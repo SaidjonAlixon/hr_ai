@@ -17,6 +17,20 @@ export type GeminiCheckResult = {
   checkedAt: string;
 };
 
+export type AiFeatureFlags = {
+  faceIdAiEnabled: boolean;
+  davomatAiEnabled: boolean;
+  platformChatEnabled: boolean;
+  telegramChatEnabled: boolean;
+};
+
+export const DEFAULT_AI_FEATURES: AiFeatureFlags = {
+  faceIdAiEnabled: true,
+  davomatAiEnabled: true,
+  platformChatEnabled: true,
+  telegramChatEnabled: true,
+};
+
 export type GeminiSettingsPublic = {
   configured: boolean;
   source: "db" | "env" | "none";
@@ -25,6 +39,7 @@ export type GeminiSettingsPublic = {
   updatedBy: string | null;
   updatedAt: string | null;
   lastCheck: GeminiCheckResult | null;
+  features: AiFeatureFlags;
 };
 
 type CachedRow = {
@@ -33,6 +48,7 @@ type CachedRow = {
   updatedBy: string | null;
   updatedAt: string | null;
   lastCheck: GeminiCheckResult | null;
+  features: AiFeatureFlags;
 };
 
 let tableReady: Promise<void> | null = null;
@@ -43,6 +59,7 @@ let cache: CachedRow = {
   updatedBy: null,
   updatedAt: null,
   lastCheck: null,
+  features: { ...DEFAULT_AI_FEATURES },
 };
 
 export function maskGeminiKey(key?: string | null): string | null {
@@ -66,8 +83,16 @@ function ensureTable(): Promise<void> {
          last_check_message TEXT,
          last_check_latency_ms INT,
          last_check_model TEXT,
-         last_check_at TIMESTAMPTZ
-       )`,
+         last_check_at TIMESTAMPTZ,
+         face_id_ai_enabled BOOLEAN NOT NULL DEFAULT true,
+         davomat_ai_enabled BOOLEAN NOT NULL DEFAULT true,
+         platform_chat_enabled BOOLEAN NOT NULL DEFAULT true,
+         telegram_chat_enabled BOOLEAN NOT NULL DEFAULT true
+       );
+       ALTER TABLE app_gemini_settings ADD COLUMN IF NOT EXISTS face_id_ai_enabled BOOLEAN NOT NULL DEFAULT true;
+       ALTER TABLE app_gemini_settings ADD COLUMN IF NOT EXISTS davomat_ai_enabled BOOLEAN NOT NULL DEFAULT true;
+       ALTER TABLE app_gemini_settings ADD COLUMN IF NOT EXISTS platform_chat_enabled BOOLEAN NOT NULL DEFAULT true;
+       ALTER TABLE app_gemini_settings ADD COLUMN IF NOT EXISTS telegram_chat_enabled BOOLEAN NOT NULL DEFAULT true;`,
     )
     .then(() => undefined)
     .catch((err) => {
@@ -91,6 +116,10 @@ export async function initGeminiConfig(): Promise<void> {
       last_check_latency_ms: number | null;
       last_check_model: string | null;
       last_check_at: Date | null;
+      face_id_ai_enabled: boolean | null;
+      davomat_ai_enabled: boolean | null;
+      platform_chat_enabled: boolean | null;
+      telegram_chat_enabled: boolean | null;
     }>(`SELECT * FROM app_gemini_settings WHERE id = 1 LIMIT 1`);
     const r = rows[0];
     if (r) {
@@ -110,6 +139,12 @@ export async function initGeminiConfig(): Promise<void> {
                 checkedAt: new Date(r.last_check_at).toISOString(),
               }
             : null,
+        features: {
+          faceIdAiEnabled: r.face_id_ai_enabled ?? true,
+          davomatAiEnabled: r.davomat_ai_enabled ?? true,
+          platformChatEnabled: r.platform_chat_enabled ?? true,
+          telegramChatEnabled: r.telegram_chat_enabled ?? true,
+        },
       };
       if (cache.apiKey) {
         process.env.GEMINI_API_KEY = cache.apiKey;
@@ -135,6 +170,26 @@ export function getGeminiModel(fallback = DEFAULT_GEMINI_MODEL): string {
   return process.env.GEMINI_MODEL?.trim() || fallback;
 }
 
+export function getAiFeatureFlags(): AiFeatureFlags {
+  return { ...cache.features };
+}
+
+export function isFaceIdAiEnabled(): boolean {
+  return cache.features.faceIdAiEnabled;
+}
+
+export function isDavomatAiEnabled(): boolean {
+  return cache.features.davomatAiEnabled;
+}
+
+export function isPlatformChatEnabled(): boolean {
+  return cache.features.platformChatEnabled;
+}
+
+export function isTelegramChatEnabled(): boolean {
+  return cache.features.telegramChatEnabled;
+}
+
 export async function getGeminiSettingsPublic(): Promise<GeminiSettingsPublic> {
   if (!cacheLoaded) await initGeminiConfig();
   const dbKey = cache.apiKey;
@@ -148,7 +203,52 @@ export async function getGeminiSettingsPublic(): Promise<GeminiSettingsPublic> {
     updatedBy: cache.updatedBy,
     updatedAt: cache.updatedAt,
     lastCheck: cache.lastCheck,
+    features: { ...cache.features },
   };
+}
+
+export async function saveAiFeatureFlags(
+  patch: Partial<AiFeatureFlags>,
+  updatedBy?: string | null,
+): Promise<GeminiSettingsPublic> {
+  if (!cacheLoaded) await initGeminiConfig();
+  await ensureTable();
+  const next: AiFeatureFlags = {
+    faceIdAiEnabled: patch.faceIdAiEnabled ?? cache.features.faceIdAiEnabled,
+    davomatAiEnabled: patch.davomatAiEnabled ?? cache.features.davomatAiEnabled,
+    platformChatEnabled: patch.platformChatEnabled ?? cache.features.platformChatEnabled,
+    telegramChatEnabled: patch.telegramChatEnabled ?? cache.features.telegramChatEnabled,
+  };
+  const now = new Date();
+  await pool.query(
+    `INSERT INTO app_gemini_settings (
+       id, face_id_ai_enabled, davomat_ai_enabled, platform_chat_enabled, telegram_chat_enabled,
+       updated_by, updated_at
+     ) VALUES (1, $1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET
+       face_id_ai_enabled = EXCLUDED.face_id_ai_enabled,
+       davomat_ai_enabled = EXCLUDED.davomat_ai_enabled,
+       platform_chat_enabled = EXCLUDED.platform_chat_enabled,
+       telegram_chat_enabled = EXCLUDED.telegram_chat_enabled,
+       updated_by = EXCLUDED.updated_by,
+       updated_at = EXCLUDED.updated_at`,
+    [
+      next.faceIdAiEnabled,
+      next.davomatAiEnabled,
+      next.platformChatEnabled,
+      next.telegramChatEnabled,
+      updatedBy || null,
+      now,
+    ],
+  );
+  cache = {
+    ...cache,
+    features: next,
+    updatedBy: updatedBy || cache.updatedBy,
+    updatedAt: now.toISOString(),
+  };
+  cacheLoaded = true;
+  return getGeminiSettingsPublic();
 }
 
 export async function testGeminiApiKey(

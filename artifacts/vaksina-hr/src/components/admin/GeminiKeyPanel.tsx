@@ -16,8 +16,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+type AiFeatureFlags = {
+  faceIdAiEnabled: boolean;
+  davomatAiEnabled: boolean;
+  platformChatEnabled: boolean;
+  telegramChatEnabled: boolean;
+};
 
 type GeminiCheckResult = {
   ok: boolean;
@@ -37,6 +45,7 @@ type GeminiSettingsPublic = {
   updatedBy: string | null;
   updatedAt: string | null;
   lastCheck: GeminiCheckResult | null;
+  features?: AiFeatureFlags;
 };
 
 async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -145,6 +154,51 @@ export function GeminiKeyPanel() {
 
   const data = settingsQuery.data;
   const check = testMut.data?.check ?? data?.lastCheck ?? null;
+  const toggleFeatureMut = useMutation({
+    mutationFn: (patch: Partial<AiFeatureFlags>) =>
+      apiJson<{ settings: GeminiSettingsPublic }>("/admin/gemini/features", {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: (res) => {
+      qc.setQueryData(["admin-gemini-settings"], res.settings);
+      toast({ title: "AI xizmat holati yangilandi" });
+    },
+    onError: (e) => {
+      toast({ title: "Saqlanmadi", description: (e as Error).message, variant: "destructive" });
+    },
+  });
+
+  const features: AiFeatureFlags = data?.features ?? {
+    faceIdAiEnabled: true,
+    davomatAiEnabled: true,
+    platformChatEnabled: true,
+    telegramChatEnabled: true,
+  };
+
+  const featureItems: { key: keyof AiFeatureFlags; title: string; desc: string }[] = [
+    {
+      key: "faceIdAiEnabled",
+      title: "Face ID AI tekshiruvi",
+      desc: "Yuzni tanish va anti-spoof tekshiruvida Gemini AI",
+    },
+    {
+      key: "davomatAiEnabled",
+      title: "Davomat AI tahlili",
+      desc: "Davomat yopilishi va izohlar bo‘yicha AI tahlil",
+    },
+    {
+      key: "platformChatEnabled",
+      title: "Platforma AI chat-boti",
+      desc: "Platforma ichidagi Yordamchi AI chat-bot",
+    },
+    {
+      key: "telegramChatEnabled",
+      title: "Telegram AI chat-boti",
+      desc: "Telegram bot va guruhlardagi AI yordamchi",
+    },
+  ];
+
   const activeModel = modelInput || data?.model || "gemini-flash-latest";
 
   return (
@@ -278,6 +332,51 @@ export function GeminiKeyPanel() {
               {saveMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Saqlash
             </Button>
+          </div>
+        </div>
+
+        <div className="border-t border-border/60 pt-4">
+          <p className="mb-2.5 text-xs font-semibold text-foreground">
+            AI xizmatlarini alohida yoqish / o‘chirish
+          </p>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {featureItems.map((item) => {
+              const enabled = features[item.key];
+              return (
+                <div
+                  key={item.key}
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors",
+                    enabled
+                      ? "border-emerald-200/80 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+                      : "border-border/70 bg-muted/30",
+                  )}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-xs font-semibold text-foreground">{item.title}</span>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "px-1.5 py-0 text-[10px]",
+                          enabled
+                            ? "border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {enabled ? "Yoqilgan" : "O‘chiq"}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.desc}</p>
+                  </div>
+                  <Switch
+                    checked={enabled}
+                    disabled={toggleFeatureMut.isPending}
+                    onCheckedChange={(checked) => toggleFeatureMut.mutate({ [item.key]: checked })}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
       </CardContent>

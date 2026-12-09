@@ -908,6 +908,18 @@ export default function ChecklistPage() {
       toast({ title: t("checklist.pickDate"), variant: "destructive" });
       return;
     }
+    const unanswered = categories.flatMap((c) =>
+      c.items.filter((it) => it.answer !== "yes" && it.answer !== "no"),
+    );
+    if (unanswered.length > 0) {
+      const firstLabel = unanswered[0]?.label || "";
+      toast({
+        title: `Barcha savollarga Ha yoki Yo‘q belgilang (${live.answered}/${live.total})`,
+        description: `Hali ${unanswered.length} ta talab belgilanmagan. Birinchisi: «${firstLabel}»`,
+        variant: "destructive",
+      });
+      return;
+    }
     if (!isAdmin && monthFull && !openNeedsChecklist) {
       toast({
         title: t("checklist.visitFull"),

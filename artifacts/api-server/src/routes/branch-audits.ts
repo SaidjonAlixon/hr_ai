@@ -1812,8 +1812,11 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
   }
 
   const score = computeScore(categories);
-  if (score.answeredCount === 0) {
-    res.status(400).json({ error: "Kamida bitta talabga Ha yoki Yo'q belgilang" });
+  if (score.answeredCount < score.totalCount) {
+    const missing = score.totalCount - score.answeredCount;
+    res.status(400).json({
+      error: `Barcha talablarga Ha yoki Yo'q belgilang! Hali ${missing} ta savol belgilanmagan (${score.answeredCount}/${score.totalCount}).`,
+    });
     return;
   }
 

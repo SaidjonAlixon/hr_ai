@@ -1743,8 +1743,8 @@ export default function ChecklistPage() {
         </div>
       </div>
 
-      {/* Mobile sticky save bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:hidden dark:border-slate-700/60 dark:bg-slate-950/95">
+      {/* Mobile sticky save bar — sits above the bottom navigation bar */}
+      <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[60] rounded-2xl border border-border bg-background/95 px-3.5 py-2.5 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-background/90 sm:hidden dark:border-slate-700/60 dark:bg-slate-950/95">
         <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
           <span>
             <span className={cn("text-base font-bold", scoreTone(live.scorePercent))}>

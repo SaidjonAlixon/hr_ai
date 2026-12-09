@@ -2082,7 +2082,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     .filter((item) => item.path !== '/smena-filial' || canSeeSmenaFilial)
     .filter((item) => item.path !== '/admin/holat' || canViewHolat(userRole))
     .filter((item) => item.path !== '/admin/holat/xodim' || canViewHolat(userRole))
-    .filter((item) => item.path !== '/admin/yordamchi-ai' || (AI_CHAT_ENABLED && userRole === 'admin'))
+    .filter((item) => item.path !== '/admin/yordamchi-ai' || userRole === 'admin')
     .filter((item) => item.path !== '/admin/ai-telefon' || userRole === 'admin')
     .filter((item) => item.path !== '/admin/api-tokens' || isBoshAdmin(user))
     .filter((item) => item.path !== '/admin/api-devor' || isBoshAdmin(user))

@@ -64,13 +64,13 @@ export default function YordamchiAiPage() {
     queryKey: ["ai-assistant", "overview"],
     queryFn: fetchAiOverview,
     refetchInterval: 15_000,
-    enabled: isAdminOnly(user?.role),
+    enabled: AI_CHAT_ENABLED && isAdminOnly(user?.role),
   });
 
   const messages = useQuery({
     queryKey: ["ai-assistant", "messages", selectedConv],
     queryFn: () => fetchAiMessages(selectedConv!),
-    enabled: selectedConv != null,
+    enabled: AI_CHAT_ENABLED && selectedConv != null,
     refetchInterval: 15_000,
   });
 
@@ -82,7 +82,7 @@ export default function YordamchiAiPage() {
     queryKey: ["ai-assistant", "groups"],
     queryFn: fetchAiGroups,
     refetchInterval: 30_000,
-    enabled: isAdminOnly(user?.role),
+    enabled: AI_CHAT_ENABLED && isAdminOnly(user?.role),
   });
 
   const toggleGroup = useMutation({
@@ -130,14 +130,27 @@ export default function YordamchiAiPage() {
 
   if (!AI_CHAT_ENABLED) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
-        <div className="rounded-3xl border border-border bg-card p-6 text-center">
-          <Bot className="mx-auto mb-3 h-10 w-10 text-muted-foreground/60" />
-          <p className="font-semibold">Chat-bot vaqtincha yopilgan</p>
+      <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-6">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <Sparkles className="h-6 w-6 text-violet-600" />
+            Yordamchi AI — Gemini sozlamalari
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Yordamchi AI hozir ko‘rinmaydi va ishlamaydi (platformada ham, Telegramda ham).
-            Qayta ochish kerak bo‘lsa, dasturchiga ayting.
+            Gemini API kalitini almashtirish, model tanlash va jonli tekshirish (Face ID, davomat izohi va AI xizmatlari).
           </p>
+        </div>
+
+        <GeminiKeyPanel />
+
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/80 p-4 text-sm text-muted-foreground">
+          <Bot className="h-6 w-6 shrink-0 text-muted-foreground/60" />
+          <div>
+            <p className="font-medium text-foreground">Chat-bot vaqtincha yopilgan</p>
+            <p className="text-xs">
+              Telegram va platforma chat-boti hozir o‘chiq. Gemini API kaliti esa Face ID va davomat tahlili uchun faol ishlaydi.
+            </p>
+          </div>
         </div>
       </div>
     );

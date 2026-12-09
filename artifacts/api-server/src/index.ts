@@ -1,6 +1,7 @@
 import "./load-env";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { initGeminiConfig } from "./lib/gemini-config";
 import { startVacancyReminderJob } from "./jobs/vacancy-reminders";
 import { startDavomatReminderJob } from "./jobs/davomat-reminders";
 import { startTaskReminderJob } from "./jobs/task-reminders";
@@ -49,6 +50,7 @@ if (!isVercel) {
     }
 
     logger.info({ port }, "Server listening");
+    void initGeminiConfig();
     // Sinov serveri (prod bazaning nusxasi) haqiqiy xodimlarga eslatma yubormasin
     if (process.env.BACKGROUND_JOBS === "0") {
       logger.warn("BACKGROUND_JOBS=0 — fon ishlari o‘chirilgan");

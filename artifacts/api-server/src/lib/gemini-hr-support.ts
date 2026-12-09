@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { getGeminiApiKey, getGeminiModel } from "./gemini-config";
 import { buildHelpSystemPrompt } from "./platform-help-kb";
 import {
   buildPersonalBotContext,
@@ -162,14 +163,13 @@ function platformLoginKeyboard(): { inline_keyboard: InlineKeyboardButton[][] } 
 }
 
 function geminiKey(): string | null {
-  return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_AI_API_KEY?.trim() || null;
+  return getGeminiApiKey();
 }
 
 function geminiModel(): string {
   return (
     process.env.GEMINI_HR_MODEL?.trim() ||
-    process.env.GEMINI_MODEL?.trim() ||
-    "gemini-flash-lite-latest"
+    getGeminiModel("gemini-flash-lite-latest")
   );
 }
 

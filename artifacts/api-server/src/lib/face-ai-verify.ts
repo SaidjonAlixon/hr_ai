@@ -5,6 +5,7 @@
  * Kalit faqat process.env (backend .env).
  */
 import { logger } from "./logger";
+import { getGeminiApiKey, getGeminiModel } from "./gemini-config";
 import {
   decideFaceAiGate,
   loginFailFromScores,
@@ -86,7 +87,7 @@ function hasOpenAiKey(): boolean {
 }
 
 function hasGeminiKey(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_AI_API_KEY?.trim());
+  return Boolean(getGeminiApiKey());
 }
 
 export function isFaceAiEnabled(): boolean {
@@ -191,15 +192,14 @@ async function geminiJsonFaceCompare(
   enrolledDataUrl: string,
   liveDataUrl: string,
 ): Promise<FaceAiCompareResult> {
-  const key = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_AI_API_KEY?.trim();
+  const key = getGeminiApiKey();
   if (!key) throw new Error("GEMINI_API_KEY missing");
   const a = splitDataUrl(enrolledDataUrl);
   const b = splitDataUrl(liveDataUrl);
   if (!a || !b) throw new Error("gemini_bad_image");
   const model =
     process.env.GEMINI_FACE_MODEL?.trim() ||
-    process.env.GEMINI_MODEL?.trim() ||
-    "gemini-2.0-flash";
+    getGeminiModel();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FACE_AI_TIMEOUT_MS);
   try {

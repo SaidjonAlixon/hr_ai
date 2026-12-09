@@ -77,6 +77,7 @@ import aiAssistantRouter from "./ai-assistant";
 import hikvisionRouter from "./hikvision";
 import adminAiCallsRouter from "./admin-ai-calls";
 import adminApiTokensRouter from "./admin-api-tokens";
+import adminGeminiRouter from "./admin-gemini";
 import openApiV1Router from "./open-api-v1";
 import sovgaRouter from "./sovga";
 
@@ -84,6 +85,7 @@ const router: IRouter = Router();
 
 router.use("/open/v1", openApiV1Router);
 router.use(adminApiTokensRouter);
+router.use(adminGeminiRouter);
 
 router.use(healthRouter);
 router.use(disciplineRouter);

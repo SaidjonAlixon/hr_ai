@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { GeminiKeyPanel } from "@/components/admin/GeminiKeyPanel";
 import { AI_CHAT_ENABLED } from "@/lib/chat-flag";
 const isAdminOnly = (role?: string | null) => role === "admin";
 import { cn } from "@/lib/utils";
@@ -167,6 +168,8 @@ export default function YordamchiAiPage() {
           </p>
         ) : null}
       </div>
+
+      <GeminiKeyPanel />
 
       <div className="grid gap-2 sm:grid-cols-3">
         {[

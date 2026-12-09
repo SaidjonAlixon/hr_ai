@@ -325,6 +325,7 @@ export default function ChecklistPage() {
   const createAudit = useCreateBranchAudit();
   const deleteAudit = useDeleteBranchAudit();
   const isCoord = user?.role === "koordinator";
+  const isAdmin = user?.role === "admin";
   const { data: myVisitData, refetch: refetchMyVisit } = useMyCoordinatorVisit(isCoord);
   const openVisit = myVisitData?.visit ?? null;
   const officeOpen =
@@ -469,12 +470,19 @@ export default function ChecklistPage() {
     String(openVisit.branchId) === managerId &&
     !openVisit.checklistAt;
 
-  const canFillChecklist =
-    (openNeedsChecklist || (!monthFull && !visitedToday)) &&
-    (hasFullPlatformAccess(user?.role) ||
-      (Boolean(selectedBranch) &&
-        withinGeofence &&
-        (!isCoord || (openVisit != null && String(openVisit.branchId) === managerId))));
+  /**
+   * Admin: istalgan joydan istalgan filialni cheklist qiladi (GPS/tashrif/limit shart emas).
+   * Koordinator: ochiq «Keldim» bo‘lsa (joyda) — bino ichida GPS tebransa ham cheklist ochiq va saqlanadi.
+   */
+  const coordHasOpenHere =
+    isCoord && openVisit != null && String(openVisit.branchId) === managerId;
+
+  const canFillChecklist = isAdmin
+    ? Boolean(selectedBranch)
+    : (openNeedsChecklist || (!monthFull && !visitedToday)) &&
+      (coordHasOpenHere ||
+        (!isCoord &&
+          (hasFullPlatformAccess(user?.role) || (Boolean(selectedBranch) && withinGeofence))));
 
   const goKeldim = async () => {
     if (!managerId) return;
@@ -900,7 +908,7 @@ export default function ChecklistPage() {
       toast({ title: t("checklist.pickDate"), variant: "destructive" });
       return;
     }
-    if (monthFull && !openNeedsChecklist) {
+    if (!isAdmin && monthFull && !openNeedsChecklist) {
       toast({
         title: t("checklist.visitFull"),
         description:
@@ -909,7 +917,7 @@ export default function ChecklistPage() {
       });
       return;
     }
-    if (visitedToday && !openNeedsChecklist) {
+    if (!isAdmin && visitedToday && !openNeedsChecklist) {
       if (
         isCoord &&
         openVisit &&
@@ -948,48 +956,13 @@ export default function ChecklistPage() {
 
     saveLockRef.current = true;
     let saveGps = gps;
-    const mustGps = user?.role === "koordinator";
     try {
-      if (mustGps) {
-        if (!branchHasCoords) {
-          toast({
-            title: t("checklist.noGps"),
-            description: t("checklist.gateNoGps"),
-            variant: "destructive",
-          });
-          return;
-        }
+      // Koordinator ochiq «Keldim»da — GPS ni eng yaxshi urinish bilan olamiz, bino ichida uzilsa ham saqlash to‘xtamaydi
+      if (isCoord && !saveGps) {
         try {
           saveGps = await readFreshGps();
         } catch {
-          toast({
-            title: t("checklist.needLoc"),
-            description: t("checklist.enableLoc"),
-            variant: "destructive",
-          });
-          return;
-        }
-        const dist = haversineMeters(
-          saveGps.lat,
-          saveGps.lng,
-          selectedBranch!.latitude!,
-          selectedBranch!.longitude!,
-        );
-        const saveLimit =
-          AUDIT_GEOFENCE_METERS +
-          (Number.isFinite(saveGps.accuracy) && (saveGps.accuracy ?? 0) > 0
-            ? Math.min(saveGps.accuracy!, AUDIT_GPS_ACCURACY_SLACK_CAP_M)
-            : 0);
-        if (dist > saveLimit) {
-          toast({
-            title: t("checklist.tooFar"),
-            description: tf(t, "checklist.gateFar", {
-              dist: formatDistance(dist),
-              m: saveLimit,
-            }),
-            variant: "destructive",
-          });
-          return;
+          saveGps = null;
         }
       }
 
@@ -1599,6 +1572,11 @@ export default function ChecklistPage() {
             </Button>
           </div>
 
+          {isAdmin && selectedBranch ? (
+            <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+              Admin rejimi — istalgan joydan istalgan filialni GPS va tashrifsiz cheklist qilib saqlashingiz mumkin.
+            </div>
+          ) : null}
           {openNeedsChecklist && (monthFull || visitedToday) ? (
             <div className="mb-4 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-3 text-sm text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
               Siz filialdasiz (ochiq «Keldim»). Limit to‘lgan bo‘lsa ham{" "}
@@ -1753,8 +1731,9 @@ export default function ChecklistPage() {
             disabled={
               createAudit.isPending ||
               !canWrite ||
-              (!openNeedsChecklist && (monthFull || visitedToday)) ||
-              (user?.role === "koordinator" && !canFillChecklist)
+              !selectedBranch ||
+              (!isAdmin && !openNeedsChecklist && (monthFull || visitedToday)) ||
+              (isCoord && !canFillChecklist)
             }
             className="min-w-[160px] rounded-full"
           >
@@ -1804,8 +1783,9 @@ export default function ChecklistPage() {
           disabled={
             createAudit.isPending ||
             !canWrite ||
-            (!openNeedsChecklist && (monthFull || visitedToday)) ||
-            (user?.role === "koordinator" && !canFillChecklist)
+            !selectedBranch ||
+            (!isAdmin && !openNeedsChecklist && (monthFull || visitedToday)) ||
+            (isCoord && !canFillChecklist)
           }
         >
           <Save className="mr-1.5 h-4 w-4" />

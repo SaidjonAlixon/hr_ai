@@ -1834,8 +1834,12 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
     return;
   }
 
+  const isAdmin = req.userRole === "admin";
+
   // Koordinator: ochiq tashrif (Keldim) bo‘lsa — joyda, cheklistga ruxsat
   let openNeedsChecklist = false;
+  let activeVisitLat: number | null = null;
+  let activeVisitLng: number | null = null;
   if (req.userRole === "koordinator" && req.userId) {
     const visitGate = await assertChecklistAllowedForCoordinator({
       userId: req.userId,
@@ -1849,6 +1853,8 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
       return;
     }
     openNeedsChecklist = !visitGate.visit.checklistAt;
+    activeVisitLat = visitGate.visit.checkInLat ?? null;
+    activeVisitLng = visitGate.visit.checkInLng ?? null;
 
     // Ochiq Keldim (visitGate.ok) — filial «biriktirilmagan» bo‘lsa ham cheklistga ruxsat
   }
@@ -1944,7 +1950,39 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
     }
   }
 
-  if (visitsThisMonth.length >= 4 && !openNeedsChecklist) {
+  // Admin: istalgan joydan, istalgan filial — bugungi audit bo‘lsa yangilaydi
+  if (isAdmin && sameDayAudit && req.userId) {
+    try {
+      const [adminUser] = await db
+        .select({ fullName: usersTable.fullName })
+        .from(usersTable)
+        .where(eq(usersTable.id, req.userId));
+      const [updatedAdmin] = await db
+        .update(branchAuditsTable)
+        .set({
+          categories,
+          ...score,
+          generalNote,
+          ...(monthLabel != null ? { monthLabel } : {}),
+          coordinatorId: req.userId,
+          coordinatorName: adminUser?.fullName || null,
+          status: "saved",
+        })
+        .where(eq(branchAuditsTable.id, sameDayAudit.id))
+        .returning();
+      res.status(200).json({
+        ...(await enrich(updatedAdmin || sameDayAudit)),
+        updatedExisting: true,
+      });
+      return;
+    } catch (e) {
+      console.error("admin update existing checklist error:", e);
+      res.status(500).json({ error: "Cheklist saqlanmadi" });
+      return;
+    }
+  }
+
+  if (!isAdmin && visitsThisMonth.length >= 4 && !openNeedsChecklist) {
     res.status(400).json({
       error:
         "Bu oyda ushbu filialga 4 ta tashrif allaqachon saqlangan. Qo‘shimcha uchun avval Face ID bilan «Keldim» qiling — keyin qo‘shimcha tashrif ochiladi.",
@@ -1954,7 +1992,7 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
     });
     return;
   }
-  if (sameDayAudit && !openNeedsChecklist) {
+  if (!isAdmin && sameDayAudit && !openNeedsChecklist) {
     res.status(400).json({
       error: "Bugun uchun bu filialga tashrif bo‘ldi — boshqasini tanlang yoki «Ketdim» qiling",
       code: "same_day_visit",
@@ -1973,59 +2011,19 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
   const branchLat = manager.latitude ?? fromLoc?.lat ?? null;
   const branchLng = manager.longitude ?? fromLoc?.lng ?? null;
 
-  // Koordinator: filial GPS dan 70 m ichida (test ofis koordinator — asosiy ofis yashil zona)
+  // Koordinator: ochiq «Keldim» allaqachon GPS + Face ID ni tasdiqlagan.
+  // Bino ichida GPS uzilsa yoki sakrasa ham saqlash bloklanmaydi — Keldim koordinatasi zaxira bo‘ladi.
   if (req.userRole === "koordinator") {
-    if (Number.isNaN(checkLat) || Number.isNaN(checkLng)) {
-      res.status(400).json({
-        error: "GPS yoqilmagan — joylashuvingizni ruxsat bering",
-      });
-      return;
-    }
-    savedCheckLat = checkLat;
-    savedCheckLng = checkLng;
+    const liveValid = !Number.isNaN(checkLat) && !Number.isNaN(checkLng);
+    savedCheckLat = liveValid ? checkLat : activeVisitLat;
+    savedCheckLng = liveValid ? checkLng : activeVisitLng;
 
     const isTestOffice = await isTestOfficeCoordinatorUserId(req.userId);
-    if (isTestOffice) {
-      const officeDist = haversineMeters(checkLat, checkLng, TEST_OFFICE_LAT, TEST_OFFICE_LNG);
-      const officeAllowed = 100 + 8;
-      if (officeDist > officeAllowed) {
-        res.status(403).json({
-          error: `Ofis yashil hududidan tashqaridasiz: ${officeDist} m (ruxsat ~100 m). Asosiy ofisga boring.`,
-          distanceMeters: officeDist,
-          remainMeters: officeDist - 100,
-          allowedMeters: 100,
-          code: "outside_office_geofence",
-        });
-        return;
-      }
-      distanceMeters = officeDist;
-    } else {
-      if (branchLat == null || branchLng == null) {
-        res.status(400).json({
-          error: "Filial lokatsiyasi bazada yo‘q — Aptekalar tarmog‘ida koordinata saqlang",
-        });
-        return;
-      }
-      distanceMeters = haversineMeters(checkLat, checkLng, branchLat, branchLng);
-      const accuracyMeters =
-        req.body?.accuracy != null && Number.isFinite(Number(req.body.accuracy))
-          ? Number(req.body.accuracy)
-          : req.body?.checkAccuracy != null && Number.isFinite(Number(req.body.checkAccuracy))
-            ? Number(req.body.checkAccuracy)
-            : null;
-      const allowed = visitGeofenceLimitMeters({
-        maxMeters: AUDIT_GEOFENCE_METERS,
-        accuracyMeters,
-      });
-      if (distanceMeters > allowed) {
-        const remain = distanceMeters - allowed;
-        res.status(403).json({
-          error: `Filialdan uzoqdasiz: ${distanceMeters} m. Yana ${remain} m yaqinlashishingiz kerak (ruxsat: ${allowed} m).`,
-          distanceMeters,
-          remainMeters: remain,
-          allowedMeters: allowed,
-        });
-        return;
+    if (savedCheckLat != null && savedCheckLng != null) {
+      if (isTestOffice) {
+        distanceMeters = haversineMeters(savedCheckLat, savedCheckLng, TEST_OFFICE_LAT, TEST_OFFICE_LNG);
+      } else if (branchLat != null && branchLng != null) {
+        distanceMeters = haversineMeters(savedCheckLat, savedCheckLng, branchLat, branchLng);
       }
     }
   }

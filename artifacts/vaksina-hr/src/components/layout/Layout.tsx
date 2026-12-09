@@ -1522,6 +1522,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     davomatUlanganlarNav,
       davomatFaceNav,
       smenaNav,
+      { name: 'Cheklist', path: '/checklist', icon: ClipboardCheck },
       { name: 'Cheklist holati', path: '/checklist-holati', icon: ClipboardList },
       { name: "Aptekalar tarmog'i", path: '/pharmacy-network', icon: Store },
       { name: 'Majburiyat', path: '/majburiyat', icon: Scale },

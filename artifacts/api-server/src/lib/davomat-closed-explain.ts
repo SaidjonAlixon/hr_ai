@@ -2,6 +2,7 @@
  * Kun yopilganda — smena / Ketdim muddati izohi (Gemini + aniq fallback).
  */
 import { logger } from "./logger";
+import { getGeminiApiKey, getGeminiModel } from "./gemini-config";
 
 export type ClosedExplainFacts = {
   workDate: string;
@@ -18,15 +19,14 @@ export type ClosedExplainFacts = {
 };
 
 function geminiKey(): string | null {
-  return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_AI_API_KEY?.trim() || null;
+  return getGeminiApiKey();
 }
 
 function geminiModel(): string {
   return (
     process.env.GEMINI_CLOSED_EXPLAIN_MODEL?.trim() ||
     process.env.GEMINI_HR_MODEL?.trim() ||
-    process.env.GEMINI_MODEL?.trim() ||
-    "gemini-flash-lite-latest"
+    getGeminiModel("gemini-flash-lite-latest")
   );
 }
 

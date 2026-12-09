@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { desc, eq } from "drizzle-orm";
 import { db, attendanceRecordsTable, employeesTable } from "@workspace/db";
 import { logger } from "./logger";
+import { getGeminiApiKey, getGeminiModel } from "./gemini-config";
 import {
   CHECKOUT_DEADLINE_HM,
   CHECKOUT_DEADLINE_SHIFT_THREE_HM,
@@ -42,15 +43,14 @@ export type DayPunchRow = {
 };
 
 function geminiKey(): string | null {
-  return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_AI_API_KEY?.trim() || null;
+  return getGeminiApiKey();
 }
 
 function geminiModel(): string {
   return (
     process.env.GEMINI_DAVOMAT_AGENT_MODEL?.trim() ||
     process.env.GEMINI_HR_MODEL?.trim() ||
-    process.env.GEMINI_MODEL?.trim() ||
-    "gemini-flash-lite-latest"
+    getGeminiModel("gemini-flash-lite-latest")
   );
 }
 

@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { pool } from "@workspace/db";
 import { getGeminiApiKey, getGeminiModel } from "./gemini-config";
 import { buildHelpSystemPrompt } from "./platform-help-kb";
 import {
@@ -1109,6 +1110,89 @@ async function handleGeminiHrSupportInner(
     } else {
       reply = await buildAttendanceReplyUz(linkedUser.id, linkedUser.fullName);
       replyHtml = true;
+    }
+  }
+
+/** Admin / rahbar uchun bazadan tezkor jonli statistika (ulanganlar, xodimlar, bugungi davomat) */
+async function buildAdminLiveStatsReply(text: string): Promise<string | null> {
+  const t = text.toLowerCase();
+  const asksLinked =
+    /(ulangan|ulanmagan|botga.*(nech|qanch|kim)|nech.*(kishi|xodim|odam).*ulan|qanch.*ulan)/i.test(t);
+  const asksStaffCount =
+    /(nechta\s*xodim|qancha\s*xodim|jami\s*xodim|xodimlar\s*soni|filial.*nechta)/i.test(t);
+  const asksTodayAtt =
+    /(bugun.*davomat|davomat.*stat|nechta.*keldi|nechta.*kelmadi|kechikkanlar\s*nechta)/i.test(t);
+  if (!asksLinked && !asksStaffCount && !asksTodayAtt) return null;
+
+  try {
+    const lines: string[] = [];
+    if (asksLinked || asksStaffCount) {
+      const { rows } = await pool.query<{
+        total_users: string;
+        linked_users: string;
+        unlinked_users: string;
+      }>(
+        `SELECT
+           count(*)::text AS total_users,
+           count(*) FILTER (WHERE NULLIF(TRIM(telegram_id), '') IS NOT NULL)::text AS linked_users,
+           count(*) FILTER (WHERE NULLIF(TRIM(telegram_id), '') IS NULL)::text AS unlinked_users
+         FROM users`,
+      );
+      const r = rows[0];
+      if (r) {
+        const total = Number(r.total_users || 0);
+        const linked = Number(r.linked_users || 0);
+        const unlinked = Number(r.unlinked_users || 0);
+        const pct = total > 0 ? Math.round((linked / total) * 100) : 0;
+        lines.push(
+          `📊 Telegram botga ulanish holati:\n` +
+            `• Jami akkauntlar: ${total} ta\n` +
+            `• Botga ulangan: ${linked} ta (${pct}%)\n` +
+            `• Hali ulanmagan: ${unlinked} ta`,
+        );
+      }
+      if (asksStaffCount) {
+        const { rows: eRows } = await pool.query<{ working: string; managers: string }>(
+          `SELECT
+             count(*) FILTER (WHERE employment_status = 'working')::text AS working,
+             count(*) FILTER (WHERE org_role = 'manager' AND employment_status != 'dismissed')::text AS managers
+           FROM employees`,
+        );
+        const er = eRows[0];
+        if (er) {
+          lines.push(
+            `👥 Xodimlar: ${er.working} ta faol xodim · ${er.managers} ta filial (mudir).`,
+          );
+        }
+      }
+    }
+    if (asksTodayAtt) {
+      const { rows: aRows } = await pool.query<{ present: string; late: string; absent: string }>(
+        `SELECT
+           count(*) FILTER (WHERE status = 'present')::text AS present,
+           count(*) FILTER (WHERE status = 'late')::text AS late,
+           count(*) FILTER (WHERE status = 'absent')::text AS absent
+         FROM attendance_records
+         WHERE work_date = (now() AT TIME ZONE 'Asia/Tashkent')::date::text`,
+      );
+      const ar = aRows[0];
+      if (ar) {
+        lines.push(
+          `📅 Bugungi davomat: kelgan ${ar.present} ta · kechikkan ${ar.late} ta · kelmagan ${ar.absent} ta.`,
+        );
+      }
+    }
+    return lines.length ? lines.join("\n\n") : null;
+  } catch (err) {
+    logger.warn({ err }, "gemini-hr: buildAdminLiveStatsReply");
+    return null;
+  }
+}
+
+  if (!reply && linkedUser && ["admin", "director", "asoschi"].includes(linkedUser.role)) {
+    const adminAnswer = await buildAdminLiveStatsReply(askText || userText);
+    if (adminAnswer) {
+      reply = adminAnswer;
     }
   }
 

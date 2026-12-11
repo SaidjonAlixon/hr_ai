@@ -41,9 +41,9 @@ export function SovgaGiftDock() {
   const { user } = useAuth();
   const [location] = useLocation();
   const userKey = String(user?.id ?? user?.login ?? 'guest');
-  /** null = hali aniqlanmagan; true = md+ (≥768). SB desktopda quti yashirinadi. */
+  /** null = hali aniqlanmagan; true = md+ (≥768). Faqat mobilda (<768px) ko‘rinadi, desktopda yashirin. */
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
-  const hideForSbDesktop = isSbRole(user?.role) && isDesktop === true;
+  const hideForSbDesktop = isDesktop !== false;
 
   useEffect(() => {
     const mql = window.matchMedia('(min-width: 768px)');

@@ -389,10 +389,10 @@ function frameStats(video: HTMLVideoElement, wantSharpness: boolean): { brightne
  * Telefonda yengil: kichikroq inputSize — kadr tezroq, qotish yo‘q.
  * (Yuz tanish vektori inputSize'ga bog‘liq emas — u aniqlangan yuz kesimidan olinadi.)
  */
-const DETECT_OPTS = { inputSize: 320 as const, scoreThreshold: 0.5 };
+const DETECT_OPTS = { inputSize: 320 as const, scoreThreshold: 0.35 };
 /** Blink: tezroq kadr — yumishni o‘tkazib yubormaslik. */
-const DETECT_OPTS_BLINK = { inputSize: 320 as const, scoreThreshold: 0.35 };
-const MIN_DETECT_SCORE = 0.58;
+const DETECT_OPTS_BLINK = { inputSize: 320 as const, scoreThreshold: 0.28 };
+const MIN_DETECT_SCORE = 0.38;
 
 export async function detectFaceDescriptor(
   video: HTMLVideoElement,
@@ -410,10 +410,10 @@ export async function detectFaceDescriptor(
   }
   const relaxed = Boolean(opts?.allowTurn || opts?.allowBlink);
   const stats = frameStats(video, !relaxed);
-  if (stats.brightness < 42) {
+  if (stats.brightness < 28) {
     return { descriptor: null, status: "dark" };
   }
-  if (!relaxed && stats.sharpness < 22) {
+  if (!relaxed && stats.sharpness < 12) {
     return { descriptor: null, status: "low_quality" };
   }
 
@@ -434,7 +434,7 @@ export async function detectFaceDescriptor(
   const quickScore = first?.detection?.score ?? first?.score ?? 0;
   const quickBox = first?.detection?.box ?? first?.box;
 
-  const minScore = relaxed ? 0.32 : MIN_DETECT_SCORE;
+  const minScore = relaxed ? 0.26 : MIN_DETECT_SCORE;
   if (!first || !quickBox || quickScore < minScore) {
     return { descriptor: null, status: "no_face" };
   }
@@ -444,15 +444,15 @@ export async function detectFaceDescriptor(
 
   const quickMapped = mapVideoBoxToElement(video, quickBox, mirrored, opts?.fit ?? "cover");
   if (!quickMapped) return { descriptor: null, status: "no_face" };
-  if (ellipseNorm(quickMapped.cx, quickMapped.cy, frame) > (relaxed ? 1.85 : 1.15)) {
+  if (ellipseNorm(quickMapped.cx, quickMapped.cy, frame) > (relaxed ? 1.9 : 1.45)) {
     return { descriptor: null, status: "outside" };
   }
   {
     const qFillW = quickMapped.width / (frame.rx * 2);
     const qFillH = quickMapped.height / (frame.ry * 2);
-    const qMin = relaxed ? 0.18 : 0.28;
+    const qMin = relaxed ? 0.16 : 0.22;
     if (qFillW < qMin || qFillH < qMin - 0.05) return { descriptor: null, status: "too_far" };
-    if (qFillW > 2.4 || qFillH > 2.4) return { descriptor: null, status: "too_close" };
+    if (qFillW > 2.8 || qFillH > 2.8) return { descriptor: null, status: "too_close" };
   }
 
   // 2-bosqich: to‘liq tahlil (landmark + descriptor)
@@ -470,16 +470,16 @@ export async function detectFaceDescriptor(
   const rightEar = eyeEar(rightEye);
   const ear =
     leftEar != null && rightEar != null ? (leftEar + rightEar) / 2 : leftEar ?? rightEar ?? undefined;
-  const eyesOpen = ear == null ? undefined : ear >= 0.16;
+  const eyesOpen = ear == null ? undefined : ear >= 0.14;
   const head = poseFromLandmarks(result.landmarks, result.detection.box, mirrored);
   if (!opts?.allowTurn && !opts?.allowBlink) {
-    if (noseOffsetRatio(result.landmarks, result.detection.box) > 0.2) {
+    if (noseOffsetRatio(result.landmarks, result.detection.box) > 0.28) {
       return { descriptor: null, status: "turn_face", score: result.detection.score, ear, eyesOpen, ...head };
     }
-    if (eyeWidthRatio(result.landmarks) < 0.58) {
+    if (eyeWidthRatio(result.landmarks) < 0.48) {
       return { descriptor: null, status: "turn_face", score: result.detection.score, ear, eyesOpen, ...head };
     }
-    if (ear != null && ear < 0.08) {
+    if (ear != null && ear < 0.06) {
       return { descriptor: null, status: "covered", score: result.detection.score, ear, eyesOpen, ...head };
     }
   }

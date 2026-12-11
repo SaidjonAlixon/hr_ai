@@ -1175,10 +1175,13 @@ router.get("/telegram/link-status", requireAuth, async (req: AuthRequest, res): 
       .limit(1);
     const linked = Boolean(u?.telegramId?.trim());
     const office = isOfisStaffEmp({ userRole: u?.role });
+    const isAdmin = u?.role === "admin";
+    const configured = isTelegramConfigured();
     res.json({
       linked,
       office,
-      show: isTelegramConfigured() && office && !linked,
+      required: configured && !isAdmin && !linked,
+      show: configured && !linked,
       botUsername: await botUsername(),
     });
   } catch (err) {

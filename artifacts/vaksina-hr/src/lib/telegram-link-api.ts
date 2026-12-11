@@ -1,6 +1,7 @@
 export type TelegramLinkStatus = {
   linked: boolean;
   office: boolean;
+  required?: boolean;
   show: boolean;
   botUsername: string;
 };

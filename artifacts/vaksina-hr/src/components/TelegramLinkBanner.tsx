@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import {
   Bell,
@@ -138,9 +139,9 @@ export function TelegramLinkBanner() {
     }
   }, [link]);
 
-  // Ulangandan keyingi muvaffaqiyat oynasi
+  // Ulangandan keyingi muvaffaqiyat oynasi — sahifa ustida, to‘liq ekranda (body ga portal)
   if (justLinked) {
-    return (
+    return createPortal(
       <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
         <div className="w-full max-w-md overflow-hidden rounded-3xl border border-emerald-200 bg-card shadow-2xl dark:border-emerald-900">
           <div className="bg-gradient-to-br from-emerald-500 to-teal-600 px-6 pb-6 pt-7 text-center text-white">
@@ -148,9 +149,7 @@ export function TelegramLinkBanner() {
               <CheckCircle2 className="h-9 w-9 text-white" />
             </div>
             <h2 className="mt-4 text-xl font-bold">Telegram botga muvaffaqiyatli ulandingiz!</h2>
-            <p className="mt-2 text-sm text-white/90">
-              Endi platformadan davomat qilishingiz mumkin.
-            </p>
+            <p className="mt-2 text-sm text-white/90">Endi platformadan davomat qilishingiz mumkin.</p>
           </div>
           <div className="p-6">
             <Button
@@ -162,15 +161,16 @@ export function TelegramLinkBanner() {
             </Button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
   if (!status?.show) return null;
 
-  // Barcha xodimlar (admindan tashqari) uchun majburiy to‘liq ekran bloklovchi oyna
+  // Barcha xodimlar (admindan tashqari) uchun majburiy, to‘liq ekranli bloklovchi oyna
   if (mandatory) {
-    return (
+    return createPortal(
       <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/85 p-4 backdrop-blur-md">
         <div className="w-full max-w-md overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
           <div className="bg-gradient-to-br from-[#229ED9] to-[#1b7fb0] px-6 pb-6 pt-7 text-white">
@@ -259,7 +259,8 @@ export function TelegramLinkBanner() {
             </div>
           )}
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 

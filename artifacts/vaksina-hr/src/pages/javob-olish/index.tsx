@@ -233,6 +233,33 @@ export default function JavobOlishPage() {
         {mode === "day" ? t("javob.modeDayHint") : t("javob.modeHourHint")}
       </p>
 
+      <Card className="border-amber-200 bg-amber-50/60 shadow-sm dark:border-amber-900 dark:bg-amber-950/30">
+        <CardHeader className="py-3">
+          <CardTitle className="text-base">Javob olish qoidasi</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-0 text-sm">
+          <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+            <p className="font-semibold text-foreground">1) Kunlik javob</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Tanlangan kun ish smenasining to‘liq vaqti uchun so‘raladi. Tasdiqlansa, o‘sha kun butunlay{" "}
+              <b>Sababli</b> hisoblanadi — jarima tushmaydi.
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+            <p className="font-semibold text-foreground">2) Soatlik javob</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Faqat ko‘rsatilgan soat oralig‘i uchun so‘raladi. Tasdiqlansa, kun <b>Sababli bo‘lmaydi</b> — faqat
+              shu soat oralig‘iga tushgan kechikish yoki erta ketish kechiriladi. Qolgan ish vaqti oddiy qoida bilan
+              davom etib hisoblanadi.
+            </p>
+          </div>
+          <p className="text-xs text-amber-900 dark:text-amber-200">
+            <b>Muhim:</b> soatlik javob xodim butun kun kelmagan bo‘lsa, kunni Sababli qilmaydi. Bunday holatda
+            kunlik javob yuboring.
+          </p>
+        </CardContent>
+      </Card>
+
       <Card className="overflow-hidden border-primary/15 shadow-sm">
         <CardHeader className="border-b bg-gradient-to-br from-primary/10 via-card to-card py-4">
           <CardTitle className="flex items-center gap-2 text-base">

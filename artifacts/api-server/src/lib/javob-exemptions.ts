@@ -1,7 +1,7 @@
 /**
  * Tasdiqlangan javob olish — davomat jarimasidan ozod qilish.
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, like, lte } from "drizzle-orm";
 import { attendanceRecordsTable, db, javobOlishRequestsTable } from "@workspace/db";
 import { hmToMinutes } from "./shift-hours";
 
@@ -54,11 +54,48 @@ export type ApprovedJavobExcuse = {
   workDate: string;
   fromHm: string;
   toHm: string;
+  shiftStartHm?: string | null;
+  shiftEndHm?: string | null;
   note: string;
   decisionNote?: string | null;
   decidedById: number | null;
   decidedAt: Date | null;
 };
+
+/**
+ * Kunlik javob = tanlangan vaqt smenaning o‘zi (to‘liq kun) → butun kun Sababli.
+ * Soatlik javob = smenaning bir qismi → kun Sababli bo‘lmaydi, faqat o‘sha soatga tushgan kechikish/erta ketish kechiriladi.
+ * Smena vaqti yo‘q eski yozuvlar — to‘liq kun deb hisoblanadi (oldingi xulq).
+ */
+export function isFullDayJavobExcuse(
+  row: Pick<ApprovedJavobExcuse, "fromHm" | "toHm" | "shiftStartHm" | "shiftEndHm">,
+): boolean {
+  if (!row.shiftStartHm || !row.shiftEndHm) return true;
+  return row.fromHm === row.shiftStartHm && row.toHm === row.shiftEndHm;
+}
+
+/** Oldin soatlik javob butun kunni Sababli qilib qo‘ygan bo‘lsa — shu soat oralig‘idagi yozuvni tozalaydi. */
+async function clearLegacyPartialExcuses(rows: ApprovedJavobExcuse[]): Promise<void> {
+  for (const row of rows) {
+    await db
+      .update(attendanceRecordsTable)
+      .set({
+        excused: false,
+        excuseNote: null,
+        excusedById: null,
+        excusedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(attendanceRecordsTable.employeeId, row.employeeId),
+          eq(attendanceRecordsTable.workDate, row.workDate),
+          eq(attendanceRecordsTable.excused, true),
+          like(attendanceRecordsTable.excuseNote, `Javob olish: %${row.fromHm}–${row.toHm}%`),
+        ),
+      );
+  }
+}
 
 export function javobExcuseNote(row: {
   note: string;
@@ -77,7 +114,10 @@ export function javobExcuseNote(row: {
 
 /** HR (yoki yakuniy) tasdiqlagan javob olish — davomatda Sababli. Qo‘lda belgilangan Sababli ustidan yozilmaydi. */
 export async function excuseAttendanceFromApprovedJavob(rows: ApprovedJavobExcuse[]): Promise<number> {
-  const list = rows.filter((row) => row.employeeId > 0 && /^\d{4}-\d{2}-\d{2}$/.test(row.workDate));
+  const valid = rows.filter((row) => row.employeeId > 0 && /^\d{4}-\d{2}-\d{2}$/.test(row.workDate));
+  const partial = valid.filter((row) => !isFullDayJavobExcuse(row));
+  if (partial.length) await clearLegacyPartialExcuses(partial);
+  const list = valid.filter((row) => isFullDayJavobExcuse(row));
   if (!list.length) return 0;
   const employeeIds = [...new Set(list.map((row) => row.employeeId))];
   const dates = [...new Set(list.map((row) => row.workDate))].sort();
@@ -155,6 +195,8 @@ export async function syncApprovedJavobExcuses(
       workDate: javobOlishRequestsTable.workDate,
       fromHm: javobOlishRequestsTable.fromHm,
       toHm: javobOlishRequestsTable.toHm,
+      shiftStartHm: javobOlishRequestsTable.shiftStartHm,
+      shiftEndHm: javobOlishRequestsTable.shiftEndHm,
       note: javobOlishRequestsTable.note,
       decisionNote: javobOlishRequestsTable.decisionNote,
       decidedById: javobOlishRequestsTable.decidedById,
@@ -188,6 +230,16 @@ function fmtSignedMin(min: number) {
 }
 
 /** Kunlik metrikaga jarima imtiyozi qo‘llash */
+/** Ikki oraliq kesishgan daqiqalar soni */
+function overlapMin(a0: number, a1: number, b0: number, b1: number): number {
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+}
+
+/** Smena boshidan berilgan vaqtgacha daqiqa (tungi smena uchun 24 soat bo‘yicha) */
+function minutesFromShiftStart(hm: string, startMin: number): number {
+  return (((hmToMinutes(hm) - startMin) % 1440) + 1440) % 1440;
+}
+
 export function applyJavobExemptionToMetrics<T extends {
   status: string;
   checkIn: string;
@@ -209,8 +261,18 @@ export function applyJavobExemptionToMetrics<T extends {
     };
   }
 
-  const late = Math.max(0, metrics.lateArrivalMin - ex.durationMinutes);
-  const early = Math.max(0, metrics.earlyLeaveMin - ex.durationMinutes);
+  // Soatlik javob: faqat tasdiqlangan soat oralig‘iga tushgan kechikish/erta ketish kechiriladi.
+  // Qolgan ish vaqti oddiy qoida bo‘yicha hisoblanadi (kun Sababli emas).
+  const startMin = hmToMinutes(ex.shiftStartHm);
+  const shiftLen = minutesFromShiftStart(ex.shiftEndHm, startMin) || 1440;
+  const wStart = minutesFromShiftStart(ex.fromHm, startMin);
+  const wLen = (((hmToMinutes(ex.toHm) - hmToMinutes(ex.fromHm)) % 1440) + 1440) % 1440;
+  const wEnd = wStart + wLen;
+  const lateRaw = metrics.lateArrivalMin;
+  const earlyRaw = metrics.earlyLeaveMin;
+  // Kechikish: smena boshidan [0, lateRaw]; erta ketish: smena oxiridan [shiftLen - earlyRaw, shiftLen]
+  const late = Math.max(0, lateRaw - overlapMin(0, lateRaw, wStart, wEnd));
+  const early = Math.max(0, earlyRaw - overlapMin(shiftLen - earlyRaw, shiftLen, wStart, wEnd));
   let status = metrics.status;
   if (status === "late" && late <= graceMinutes) {
     status =

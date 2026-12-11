@@ -1181,6 +1181,8 @@ async function decide(
         workDate: item.workDate,
         fromHm: item.fromHm,
         toHm: item.toHm,
+        shiftStartHm: item.shiftStartHm,
+        shiftEndHm: item.shiftEndHm,
         note: item.note,
         decisionNote,
         decidedById: req.userId!,

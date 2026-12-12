@@ -469,7 +469,24 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
         <div className="max-w-md text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
           <h1 className="mt-4 text-2xl font-bold">Suhbat yakunlandi</h1>
-          <p className="mt-2 text-sm text-white/65">Tashqi jonli suhbat yopildi. Qayta kirish uchun yangi havola kerak.</p>
+          <p className="mt-2 text-sm text-white/65">
+            Tashqi jonli suhbat yopildi. Qayta kirish uchun yangi havola kerak.
+          </p>
+          {isManager || me?.role === "host" || me?.role === "cohost" ? (
+            <button
+              type="button"
+              className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-sky-500 px-5 text-sm font-semibold text-white hover:bg-sky-600"
+              onClick={() => {
+                const token = guestToken || localStorage.getItem(guestTokenKey(code));
+                void externalApi
+                  .downloadReport(code, token)
+                  .catch((e) => setError((e as Error).message));
+              }}
+            >
+              Hisobot PDF yuklab olish
+            </button>
+          ) : null}
+          {error ? <p className="mt-3 text-sm text-rose-300">{error}</p> : null}
         </div>
       </div>
     );
@@ -604,6 +621,7 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
             type="button"
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
             onClick={() => {
+              if (guestToken) void externalApi.leave(code, guestToken).catch(() => {});
               void room?.disconnect();
               setPhase("ended");
             }}

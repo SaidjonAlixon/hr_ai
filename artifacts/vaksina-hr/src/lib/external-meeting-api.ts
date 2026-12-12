@@ -169,6 +169,37 @@ export const externalApi = {
       body: JSON.stringify({ text, guestToken }),
     }),
   end: (code: string) => api<{ ok: boolean }>(`/external-meetings/${code}/end`, { method: "POST", body: "{}" }),
+  leave: (code: string, guestToken: string) =>
+    api<{ ok: boolean }>(`/external-meetings/${code}/leave`, {
+      method: "POST",
+      guestToken,
+      body: JSON.stringify({ guestToken }),
+    }),
+  reportUrl: (code: string) => `/api/external-meetings/${encodeURIComponent(code)}/report.pdf`,
+  async downloadReport(code: string, guestToken?: string | null) {
+    const headers: Record<string, string> = { Accept: "application/pdf" };
+    if (guestToken) headers["X-Guest-Token"] = guestToken;
+    const res = await fetch(this.reportUrl(code), { credentials: "include", headers });
+    if (!res.ok) {
+      let msg = "Hisobot yuklanmadi";
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) msg = data.error;
+      } catch {
+        /* ignore */
+      }
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tashqi_suhbat_${code}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 };
 
 export function guestTokenKey(code: string) {

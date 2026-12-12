@@ -48,6 +48,10 @@ export type ExternalGuest = {
   banned: boolean;
   identity: string;
   joinedAt: string | null;
+  leftAt: string | null;
+  attendedSeconds: number;
+  sessionStartedAt: string | null;
+  lastSeenAt: string | null;
 };
 
 export type ExtPermRequest = {
@@ -100,11 +104,19 @@ export function ensureExternalMeetingSchema(): Promise<void> {
          banned BOOLEAN NOT NULL DEFAULT FALSE,
          joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
          last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-         left_at TIMESTAMPTZ
+         left_at TIMESTAMPTZ,
+         attended_seconds INT NOT NULL DEFAULT 0,
+         session_started_at TIMESTAMPTZ
        );
        CREATE INDEX IF NOT EXISTS external_guests_meeting_idx ON external_guests (meeting_id);
        CREATE UNIQUE INDEX IF NOT EXISTS external_guests_meeting_phone_uq
          ON external_guests (meeting_id, phone) WHERE banned = FALSE;
+
+       ALTER TABLE external_guests ADD COLUMN IF NOT EXISTS attended_seconds INT NOT NULL DEFAULT 0;
+       ALTER TABLE external_guests ADD COLUMN IF NOT EXISTS session_started_at TIMESTAMPTZ;
+       UPDATE external_guests
+          SET session_started_at = COALESCE(session_started_at, joined_at)
+        WHERE left_at IS NULL AND session_started_at IS NULL;
 
        CREATE TABLE IF NOT EXISTS external_perm_requests (
          id SERIAL PRIMARY KEY,
@@ -201,7 +213,62 @@ function mapGuest(r: Record<string, unknown>): ExternalGuest {
     banned: Boolean(r.banned),
     identity: guestIdentity(Number(r.id)),
     joinedAt: r.joined_at ? new Date(r.joined_at as string).toISOString() : null,
+    leftAt: r.left_at ? new Date(r.left_at as string).toISOString() : null,
+    attendedSeconds: Number(r.attended_seconds || 0),
+    sessionStartedAt: r.session_started_at ? new Date(r.session_started_at as string).toISOString() : null,
+    lastSeenAt: r.last_seen_at ? new Date(r.last_seen_at as string).toISOString() : null,
   };
+}
+
+/** Sessiya boshlandi / qayta kirdi */
+export async function openGuestSession(guestId: number): Promise<void> {
+  await pool.query(
+    `UPDATE external_guests
+        SET session_started_at = COALESCE(session_started_at, NOW()),
+            left_at = NULL,
+            last_seen_at = NOW()
+      WHERE id = $1`,
+    [guestId],
+  );
+}
+
+/** Chiqish / yakun — davomat soniyalarini yig‘adi */
+export async function closeGuestSession(guestId: number): Promise<void> {
+  await pool.query(
+    `UPDATE external_guests
+        SET attended_seconds = attended_seconds + CASE
+              WHEN session_started_at IS NOT NULL
+              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - session_started_at)))::INT)
+              ELSE 0
+            END,
+            left_at = COALESCE(left_at, NOW()),
+            session_started_at = NULL,
+            last_seen_at = NOW()
+      WHERE id = $1`,
+    [guestId],
+  );
+}
+
+export async function closeAllGuestSessions(meetingId: number): Promise<void> {
+  await pool.query(
+    `UPDATE external_guests
+        SET session_started_at = COALESCE(session_started_at, joined_at)
+      WHERE meeting_id = $1 AND left_at IS NULL AND session_started_at IS NULL`,
+    [meetingId],
+  );
+  await pool.query(
+    `UPDATE external_guests
+        SET attended_seconds = attended_seconds + CASE
+              WHEN session_started_at IS NOT NULL
+              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - session_started_at)))::INT)
+              ELSE 0
+            END,
+            left_at = COALESCE(left_at, NOW()),
+            session_started_at = NULL,
+            last_seen_at = NOW()
+      WHERE meeting_id = $1 AND session_started_at IS NOT NULL`,
+    [meetingId],
+  );
 }
 
 /** API javoblarida meeting maydonlari */
@@ -230,6 +297,8 @@ export function serializeGuest(g: ExternalGuest) {
     canScreen: g.canScreen,
     identity: g.identity,
     joinedAt: g.joinedAt,
+    leftAt: g.leftAt,
+    attendedSeconds: g.attendedSeconds,
     meetingId: g.meetingId,
   };
 }
@@ -401,12 +470,13 @@ export async function createExternalMeetingFull(opts: {
   const guestToken = newGuestToken();
   const { rows: gRows } = await pool.query(
     `INSERT INTO external_guests
-       (meeting_id, display_name, phone, guest_token, role, user_id, can_speak, can_video, can_screen)
-     VALUES ($1, $2, $3, $4, 'host', $5, TRUE, TRUE, TRUE)
+       (meeting_id, display_name, phone, guest_token, role, user_id, can_speak, can_video, can_screen, session_started_at)
+     VALUES ($1, $2, $3, $4, 'host', $5, TRUE, TRUE, TRUE, NOW())
      RETURNING *`,
     [meeting.id, opts.hostName.slice(0, 80), `host-${opts.hostId}`, guestToken, opts.hostId],
   );
   const hostGuest = mapGuest(gRows[0]!);
+  await openGuestSession(hostGuest.id);
   const ticket = await issueToken(meeting, hostGuest);
   if (!ticket) throw new Error("LiveKit token yaratilmadi");
   return { meeting, link: externalMeetingUrl(code), guestToken, ticket };
@@ -504,6 +574,7 @@ export async function joinAsHostUser(opts: {
     );
     guest = mapGuest(rows[0]!);
   }
+  await openGuestSession(guest.id);
   const ticket = await issueToken(meeting, guest);
   if (!ticket) return { ok: false, status: 503, error: "Kirish tokeni yaratilmadi" };
   return { ok: true, guestToken, guest, meeting, ticket };
@@ -590,6 +661,7 @@ export async function joinAsGuest(opts: {
     guest = mapGuest(rows[0]!);
   }
 
+  await openGuestSession(guest.id);
   const ticket = await issueToken(meeting, guest);
   if (!ticket) return { ok: false, status: 503, error: "Kirish tokeni yaratilmadi" };
   return { ok: true, guestToken, guest, meeting, ticket };
@@ -610,7 +682,7 @@ export async function rejoinWithGuestToken(
   const guest = await loadGuestByToken(guestToken);
   if (!guest || guest.meetingId !== meeting.id) return { ok: false, status: 401, error: "Sessiya yaroqsiz" };
   if (guest.banned) return { ok: false, status: 403, error: "Siz chiqarib yuborilgansiz" };
-  await pool.query(`UPDATE external_guests SET last_seen_at = NOW(), left_at = NULL WHERE id = $1`, [guest.id]);
+  await openGuestSession(guest.id);
   const ticket = await issueToken(meeting, guest);
   if (!ticket) return { ok: false, status: 503, error: "Kirish tokeni yaratilmadi" };
   return { ok: true, guest, meeting, ticket };
@@ -795,9 +867,11 @@ export async function revokeGuestMedia(
 }
 
 export async function kickGuest(meeting: ExternalMeeting, target: ExternalGuest): Promise<void> {
-  await pool.query(`UPDATE external_guests SET banned = TRUE, can_speak = FALSE, can_video = FALSE, can_screen = FALSE WHERE id = $1`, [
-    target.id,
-  ]);
+  await closeGuestSession(target.id);
+  await pool.query(
+    `UPDATE external_guests SET banned = TRUE, can_speak = FALSE, can_video = FALSE, can_screen = FALSE, left_at = COALESCE(left_at, NOW()) WHERE id = $1`,
+    [target.id],
+  );
   await sendData(meeting, "ext-mod", { type: "kicked", guestId: target.id, identity: target.identity }, [target.identity]);
   const rs = roomService();
   if (rs) {
@@ -828,7 +902,10 @@ export async function makeCohost(meeting: ExternalMeeting, target: ExternalGuest
 }
 
 export async function endExternalMeeting(meeting: ExternalMeeting): Promise<void> {
+  await closeAllGuestSessions(meeting.id);
   await pool.query(`UPDATE external_meetings SET status = 'ended', ended_at = NOW(), updated_at = NOW() WHERE id = $1`, [meeting.id]);
+  meeting.status = "ended";
+  meeting.endedAt = new Date().toISOString();
   await sendData(meeting, "ext-mod", { type: "ended" });
   const rs = roomService();
   if (rs) {
@@ -838,6 +915,121 @@ export async function endExternalMeeting(meeting: ExternalMeeting): Promise<void
       /* ignore */
     }
   }
+}
+
+export type ExtReportRow = {
+  id: number;
+  displayName: string;
+  phone: string;
+  role: ExtGuestRole;
+  accountType: "platform" | "guest";
+  joinedAt: string | null;
+  leftAt: string | null;
+  attendedSeconds: number;
+  joinedAfterMeetingMinutes: number;
+};
+
+export type ExtMeetingReport = {
+  meeting: ExternalMeeting;
+  hostName: string;
+  durationSeconds: number;
+  guests: ExtReportRow[];
+  messages: { id: number; guestId: number | null; name: string; text: string; createdAt: string }[];
+  totals: {
+    participants: number;
+    admins: number;
+    guests: number;
+    totalAttendedSeconds: number;
+    avgAttendedSeconds: number;
+  };
+};
+
+function phoneForReport(phone: string): string {
+  const p = String(phone || "").trim();
+  if (!p || p.startsWith("host-")) return "—";
+  return p;
+}
+
+export async function buildExternalMeetingReport(code: string): Promise<ExtMeetingReport | null> {
+  const meeting = await loadExternalMeeting(code);
+  if (!meeting) return null;
+  const { rows: hostRows } = await pool.query(`SELECT full_name FROM users WHERE id = $1`, [meeting.hostId]);
+  const hostName = String(hostRows[0]?.full_name || "Admin");
+  const guestsRaw = await listGuests(meeting.id);
+  // Yakunlangan suhbatda banned ham hisobotda ko‘rinsin (chiqarilganlar)
+  const { rows: allRows } = await pool.query(
+    `SELECT * FROM external_guests WHERE meeting_id = $1 ORDER BY
+       CASE role WHEN 'host' THEN 0 WHEN 'cohost' THEN 1 ELSE 2 END, joined_at ASC`,
+    [meeting.id],
+  );
+  const allGuests = allRows.length ? allRows.map(mapGuest) : guestsRaw;
+  const startedMs = meeting.startedAt ? new Date(meeting.startedAt).getTime() : Date.now();
+  const endedMs = meeting.endedAt ? new Date(meeting.endedAt).getTime() : Date.now();
+  const durationSeconds = Math.max(0, Math.floor((endedMs - startedMs) / 1000));
+
+  const guests: ExtReportRow[] = allGuests.map((g) => {
+    let attended = g.attendedSeconds || 0;
+    if (g.sessionStartedAt) {
+      const end = meeting.endedAt ? new Date(meeting.endedAt).getTime() : Date.now();
+      attended += Math.max(0, Math.floor((end - new Date(g.sessionStartedAt).getTime()) / 1000));
+    } else if (attended === 0 && g.joinedAt) {
+      const end = (g.leftAt ? new Date(g.leftAt).getTime() : endedMs);
+      attended = Math.max(0, Math.floor((end - new Date(g.joinedAt).getTime()) / 1000));
+    }
+    const joinedMs = g.joinedAt ? new Date(g.joinedAt).getTime() : startedMs;
+    const joinedAfterMeetingMinutes = Math.max(0, Math.round((joinedMs - startedMs) / 60000));
+    return {
+      id: g.id,
+      displayName: g.displayName,
+      phone: phoneForReport(g.phone),
+      role: g.role,
+      accountType: g.userId != null || (g.phone || "").startsWith("host-") ? "platform" : "guest",
+      joinedAt: g.joinedAt,
+      leftAt: g.leftAt || meeting.endedAt,
+      attendedSeconds: attended,
+      joinedAfterMeetingMinutes,
+    };
+  });
+
+  const totalAttendedSeconds = guests.reduce((s, g) => s + g.attendedSeconds, 0);
+  const messages = await listMessages(meeting.id);
+  return {
+    meeting,
+    hostName,
+    durationSeconds,
+    guests,
+    messages,
+    totals: {
+      participants: guests.length,
+      admins: guests.filter((g) => g.role === "host" || g.role === "cohost").length,
+      guests: guests.filter((g) => g.role === "participant").length,
+      totalAttendedSeconds,
+      avgAttendedSeconds: guests.length ? Math.round(totalAttendedSeconds / guests.length) : 0,
+    },
+  };
+}
+
+export async function canDownloadExternalReport(opts: {
+  meeting: ExternalMeeting;
+  userId?: number | null;
+  userRole?: string | null;
+  guest?: ExternalGuest | null;
+}): Promise<boolean> {
+  if (opts.guest && opts.guest.meetingId === opts.meeting.id) {
+    if (opts.guest.role === "host" || opts.guest.role === "cohost") return true;
+  }
+  if (opts.userId != null && opts.userId === opts.meeting.hostId) return true;
+  if (hasFullPlatformAccess(opts.userRole)) return true;
+  if (opts.userId != null) {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM external_guests
+        WHERE meeting_id = $1 AND user_id = $2 AND role IN ('host','cohost')
+        LIMIT 1`,
+      [opts.meeting.id, opts.userId],
+    );
+    if (rows[0]) return true;
+  }
+  return false;
 }
 
 export async function listGuests(meetingId: number): Promise<ExternalGuest[]> {

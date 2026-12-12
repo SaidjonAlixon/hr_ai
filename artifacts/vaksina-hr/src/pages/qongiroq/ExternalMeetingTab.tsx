@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   Copy,
+  Download,
   ExternalLink,
+  FileText,
   Link2,
   Loader2,
   Plus,
@@ -67,7 +69,10 @@ export function ExternalMeetingTab() {
     mutationFn: (code: string) => externalApi.end(code),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["external-meetings"] });
-      toast({ title: "Suhbat yakunlandi" });
+      toast({
+        title: "Suhbat yakunlandi",
+        description: "Yakunlanganlar ro‘yxatidan PDF hisobotni yuklab olishingiz mumkin.",
+      });
     },
     onError: (e) => toast({ title: "Yakunlanmadi", description: (e as Error).message, variant: "destructive" }),
   });
@@ -91,9 +96,8 @@ export function ExternalMeetingTab() {
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold tracking-tight">Tashqi jonli suhbat</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Mehmonlar faqat yaratilgan link orqali ism va telefon kiritib kiradi. Siz (admin) akkaunt ichidan
-              «Kirish» bilan to‘g‘ridan qo‘shilasiz. Mikrofon/kamera mehmonlarda boshida o‘chiq; ruxsat so‘rovlarini
-              siz tasdiqlaysiz. Asosiy ekranda faqat ruxsat berilgan video yoki ekran.
+              Mehmonlar faqat link orqali kiradi. Suhbat tugagach admin va yordamchi professional PDF hisobot
+              yuklab oladi: kim qachon qo‘shilgani, necha daqiqadan keyin, qancha vaqt o‘tirgani (soat/daqiqa).
             </p>
           </div>
         </div>
@@ -208,6 +212,7 @@ export function ExternalMeetingTab() {
 
 function MeetingRow({ m, onEnd, ending }: { m: ExtMeeting; onEnd?: () => void; ending?: boolean }) {
   const { toast } = useToast();
+  const [downloading, setDownloading] = useState(false);
   const live = m.status === "live";
   return (
     <li className="flex flex-col gap-3 rounded-2xl border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -250,6 +255,30 @@ function MeetingRow({ m, onEnd, ending }: { m: ExtMeeting; onEnd?: () => void; e
           >
             <Users className="h-3.5 w-3.5" /> Kirish
           </Link>
+        ) : null}
+        {!live ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 rounded-xl border-sky-200 text-sky-700 hover:bg-sky-50"
+            disabled={downloading}
+            onClick={async () => {
+              setDownloading(true);
+              try {
+                const token = localStorage.getItem(guestTokenKey(m.code));
+                await externalApi.downloadReport(m.code, token);
+                toast({ title: "Hisobot yuklandi", description: "PDF saqlandi" });
+              } catch (e) {
+                toast({ title: "Yuklanmadi", description: (e as Error).message, variant: "destructive" });
+              } finally {
+                setDownloading(false);
+              }
+            }}
+          >
+            {downloading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+            <Download className="h-3.5 w-3.5" /> Hisobot PDF
+          </Button>
         ) : null}
         {live && onEnd ? (
           <Button type="button" variant="destructive" size="sm" className="h-9 rounded-xl" disabled={ending} onClick={onEnd}>

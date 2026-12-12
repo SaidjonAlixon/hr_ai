@@ -11,6 +11,9 @@ import {
   endExternalMeeting,
   ensureExternalMeetingSchema,
   externalMeetingUrl,
+  buildExternalMeetingReport,
+  canDownloadExternalReport,
+  closeGuestSession,
   joinAsGuest,
   joinAsHostUser,
   kickGuest,
@@ -33,6 +36,7 @@ import {
   setSpotlight,
   type ExtReqType,
 } from "../lib/external-meetings";
+import { renderExternalMeetingReportPdf } from "../lib/external-meeting-report-pdf";
 
 const router: IRouter = Router();
 
@@ -456,6 +460,74 @@ router.post("/external-meetings/:code/end", requireAuth, async (req: AuthRequest
   } catch (err) {
     console.error("POST end", err);
     res.status(503).json({ error: "Yakunlanmadi" });
+  }
+});
+
+/** Ishtirokchi chiqishi — davomat yopiladi */
+router.post("/external-meetings/:code/leave", async (req, res: Response): Promise<void> => {
+  try {
+    const code = String(req.params.code || "").toUpperCase();
+    const token = guestTokenOf(req);
+    const meeting = await loadExternalMeeting(code);
+    const guest = token ? await loadGuestByToken(token) : null;
+    if (!meeting || !guest || guest.meetingId !== meeting.id) {
+      res.status(401).json({ error: "Sessiya kerak" });
+      return;
+    }
+    await closeGuestSession(guest.id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("POST leave", err);
+    res.status(503).json({ error: "Chiqish saqlanmadi" });
+  }
+});
+
+/** PDF hisobot — faqat admin / yordamchi (suhbat tugagach) */
+router.get("/external-meetings/:code/report.pdf", optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const code = String(req.params.code || "").toUpperCase();
+    if (!EXT_CODE_RE.test(code)) {
+      res.status(400).json({ error: "Noto‘g‘ri kod" });
+      return;
+    }
+    const meeting = await loadExternalMeeting(code);
+    if (!meeting) {
+      res.status(404).json({ error: "Topilmadi" });
+      return;
+    }
+    if (meeting.status === "live") {
+      res.status(409).json({ error: "Hisobot suhbat tugagach tayyor bo‘ladi" });
+      return;
+    }
+    const token = guestTokenOf(req);
+    const guest = token ? await loadGuestByToken(token) : null;
+    const actor = req.userId ? await loadActor(req) : null;
+    const allowed = await canDownloadExternalReport({
+      meeting,
+      userId: actor?.id ?? req.userId ?? null,
+      userRole: actor?.role ?? req.userRole ?? null,
+      guest,
+    });
+    if (!allowed) {
+      res.status(403).json({ error: "Faqat admin yoki yordamchi yuklaydi" });
+      return;
+    }
+    const report = await buildExternalMeetingReport(code);
+    if (!report) {
+      res.status(404).json({ error: "Hisobot yo‘q" });
+      return;
+    }
+    const pdf = await renderExternalMeetingReportPdf(report);
+    const safe = meeting.code.replace(/[^A-Z0-9]/gi, "");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="tashqi_suhbat_${safe}.pdf"; filename*=UTF-8''${encodeURIComponent(`Tashqi_suhbat_${safe}.pdf`)}`,
+    );
+    res.send(pdf);
+  } catch (err) {
+    console.error("GET report.pdf", err);
+    res.status(503).json({ error: "PDF yaratilmadi" });
   }
 });
 

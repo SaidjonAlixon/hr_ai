@@ -115,6 +115,7 @@ const ResepsionPage = lazyPage('/resepsion', () => import('./pages/resepsion/ind
 const TxVerifyPage = lazyPage([], () => import('./pages/tx-verify'));
 const QongiroqPage = lazyPage('/qongiroq', () => import('./pages/qongiroq/index'));
 const KonferensiyaPage = lazyPage([], () => import('./pages/konferensiya/index'));
+const TashqiMeetingPage = lazyPage([], () => import('./pages/tashqi/index'));
 
 function PageFallback() {
   return (
@@ -256,6 +257,13 @@ function Router() {
         {params => (
           <Suspense fallback={<div className="min-h-[100dvh] bg-slate-950" />}>
             <KonferensiyaPage params={params} />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/tashqi/:code">
+        {params => (
+          <Suspense fallback={<div className="min-h-[100dvh] bg-slate-950" />}>
+            <TashqiMeetingPage params={params} />
           </Suspense>
         )}
       </Route>

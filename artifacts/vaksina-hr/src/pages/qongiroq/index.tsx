@@ -20,6 +20,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { hasFullPlatformAccess } from "@/lib/roles";
 import { ConferenceTab } from "./ConferenceTab";
+import { ExternalMeetingTab } from "./ExternalMeetingTab";
 import { RecordingsTab } from "./RecordingsTab";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -241,6 +242,7 @@ export default function QongiroqPage() {
   const [tab, setTab] = useState(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
     if (t === "konferensiya") return "conference";
+    if (t === "tashqi") return "external";
     if (t === "zapislar") return "recordings";
     return "contacts";
   });
@@ -397,13 +399,18 @@ export default function QongiroqPage() {
       ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className={cn("grid w-full", isAdmin ? "grid-cols-5" : "grid-cols-3")}>
+        <TabsList className={cn("flex w-full flex-wrap gap-1", isAdmin ? "h-auto" : "")}>
           <TabsTrigger value="contacts" className="gap-1.5">
             <Users className="h-4 w-4" /> <span className="hidden sm:inline">{isAdmin ? "Xodimlar" : "Adminlar"}</span>
           </TabsTrigger>
           <TabsTrigger value="conference" className="gap-1.5">
             <Presentation className="h-4 w-4" /> <span className="hidden sm:inline">Konferensiya</span>
           </TabsTrigger>
+          {isAdmin ? (
+            <TabsTrigger value="external" className="gap-1.5">
+              <Video className="h-4 w-4" /> <span className="hidden sm:inline">Tashqi suhbat</span>
+            </TabsTrigger>
+          ) : null}
           <TabsTrigger value="history" className="gap-1.5">
             <History className="h-4 w-4" /> <span className="hidden sm:inline">Tarix</span>
           </TabsTrigger>
@@ -496,6 +503,12 @@ export default function QongiroqPage() {
         <TabsContent value="conference" className="mt-3">
           <ConferenceTab isPlatformAdmin={hasFullPlatformAccess(user?.role)} />
         </TabsContent>
+
+        {isAdmin ? (
+          <TabsContent value="external" className="mt-3">
+            <ExternalMeetingTab />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="history" className="mt-3">
           {history.isLoading ? (

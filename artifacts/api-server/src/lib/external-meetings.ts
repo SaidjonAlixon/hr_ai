@@ -114,9 +114,25 @@ export function ensureExternalMeetingSchema(): Promise<void> {
 
        ALTER TABLE external_guests ADD COLUMN IF NOT EXISTS attended_seconds INT NOT NULL DEFAULT 0;
        ALTER TABLE external_guests ADD COLUMN IF NOT EXISTS session_started_at TIMESTAMPTZ;
+       ALTER TABLE external_guests ADD COLUMN IF NOT EXISTS enter_count INT NOT NULL DEFAULT 0;
+       ALTER TABLE external_guests ADD COLUMN IF NOT EXISTS leave_count INT NOT NULL DEFAULT 0;
        UPDATE external_guests
           SET session_started_at = COALESCE(session_started_at, joined_at)
         WHERE left_at IS NULL AND session_started_at IS NULL;
+       UPDATE external_guests SET enter_count = GREATEST(enter_count, 1) WHERE enter_count = 0 AND joined_at IS NOT NULL;
+
+       CREATE TABLE IF NOT EXISTS external_guest_sessions (
+         id SERIAL PRIMARY KEY,
+         meeting_id INT NOT NULL REFERENCES external_meetings(id) ON DELETE CASCADE,
+         guest_id INT NOT NULL REFERENCES external_guests(id) ON DELETE CASCADE,
+         started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         ended_at TIMESTAMPTZ,
+         duration_seconds INT NOT NULL DEFAULT 0
+       );
+       CREATE INDEX IF NOT EXISTS external_guest_sessions_guest_idx
+         ON external_guest_sessions (guest_id, started_at);
+       CREATE INDEX IF NOT EXISTS external_guest_sessions_meeting_idx
+         ON external_guest_sessions (meeting_id);
 
        CREATE TABLE IF NOT EXISTS external_perm_requests (
          id SERIAL PRIMARY KEY,
@@ -220,32 +236,70 @@ function mapGuest(r: Record<string, unknown>): ExternalGuest {
   };
 }
 
-/** Sessiya boshlandi / qayta kirdi */
+/** Sessiya boshlandi / qayta kirdi — har bir kirish alohida yoziladi */
 export async function openGuestSession(guestId: number): Promise<void> {
+  const { rows } = await pool.query(
+    `SELECT id, meeting_id, session_started_at FROM external_guests WHERE id = $1 LIMIT 1`,
+    [guestId],
+  );
+  const row = rows[0];
+  if (!row) return;
+  if (row.session_started_at) {
+    await pool.query(`UPDATE external_guests SET last_seen_at = NOW(), left_at = NULL WHERE id = $1`, [guestId]);
+    return;
+  }
   await pool.query(
     `UPDATE external_guests
-        SET session_started_at = COALESCE(session_started_at, NOW()),
+        SET session_started_at = NOW(),
             left_at = NULL,
-            last_seen_at = NOW()
+            last_seen_at = NOW(),
+            enter_count = COALESCE(enter_count, 0) + 1
       WHERE id = $1`,
     [guestId],
+  );
+  await pool.query(
+    `INSERT INTO external_guest_sessions (meeting_id, guest_id, started_at)
+     VALUES ($1, $2, NOW())`,
+    [row.meeting_id, guestId],
   );
 }
 
 /** Chiqish / yakun — davomat soniyalarini yig‘adi */
 export async function closeGuestSession(guestId: number): Promise<void> {
+  const { rows } = await pool.query(
+    `SELECT id, session_started_at FROM external_guests WHERE id = $1 LIMIT 1`,
+    [guestId],
+  );
+  const row = rows[0];
+  if (!row?.session_started_at) {
+    await pool.query(
+      `UPDATE external_guests SET left_at = COALESCE(left_at, NOW()), last_seen_at = NOW() WHERE id = $1`,
+      [guestId],
+    );
+    return;
+  }
+  const { rows: durRows } = await pool.query(
+    `SELECT GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - session_started_at)))::INT) AS sec
+       FROM external_guests WHERE id = $1`,
+    [guestId],
+  );
+  const sec = Number(durRows[0]?.sec || 0);
+  await pool.query(
+    `UPDATE external_guest_sessions
+        SET ended_at = NOW(),
+            duration_seconds = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)))::INT)
+      WHERE guest_id = $1 AND ended_at IS NULL`,
+    [guestId],
+  );
   await pool.query(
     `UPDATE external_guests
-        SET attended_seconds = attended_seconds + CASE
-              WHEN session_started_at IS NOT NULL
-              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - session_started_at)))::INT)
-              ELSE 0
-            END,
-            left_at = COALESCE(left_at, NOW()),
+        SET attended_seconds = attended_seconds + $2,
+            left_at = NOW(),
             session_started_at = NULL,
-            last_seen_at = NOW()
+            last_seen_at = NOW(),
+            leave_count = COALESCE(leave_count, 0) + 1
       WHERE id = $1`,
-    [guestId],
+    [guestId, sec],
   );
 }
 
@@ -253,22 +307,29 @@ export async function closeAllGuestSessions(meetingId: number): Promise<void> {
   await pool.query(
     `UPDATE external_guests
         SET session_started_at = COALESCE(session_started_at, joined_at)
-      WHERE meeting_id = $1 AND left_at IS NULL AND session_started_at IS NULL`,
+      WHERE meeting_id = $1 AND session_started_at IS NULL AND left_at IS NULL`,
     [meetingId],
   );
+  // Ochiq sessiya loglari yo‘q bo‘lsa — yaratib qo‘yamiz
   await pool.query(
-    `UPDATE external_guests
-        SET attended_seconds = attended_seconds + CASE
-              WHEN session_started_at IS NOT NULL
-              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - session_started_at)))::INT)
-              ELSE 0
-            END,
-            left_at = COALESCE(left_at, NOW()),
-            session_started_at = NULL,
-            last_seen_at = NOW()
-      WHERE meeting_id = $1 AND session_started_at IS NOT NULL`,
+    `INSERT INTO external_guest_sessions (meeting_id, guest_id, started_at)
+     SELECT g.meeting_id, g.id, COALESCE(g.session_started_at, g.joined_at, NOW())
+       FROM external_guests g
+      WHERE g.meeting_id = $1
+        AND g.session_started_at IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM external_guest_sessions s
+           WHERE s.guest_id = g.id AND s.ended_at IS NULL
+        )`,
     [meetingId],
   );
+  const { rows } = await pool.query(
+    `SELECT id FROM external_guests WHERE meeting_id = $1 AND session_started_at IS NOT NULL`,
+    [meetingId],
+  );
+  for (const r of rows) {
+    await closeGuestSession(Number(r.id));
+  }
 }
 
 /** API javoblarida meeting maydonlari */
@@ -470,8 +531,8 @@ export async function createExternalMeetingFull(opts: {
   const guestToken = newGuestToken();
   const { rows: gRows } = await pool.query(
     `INSERT INTO external_guests
-       (meeting_id, display_name, phone, guest_token, role, user_id, can_speak, can_video, can_screen, session_started_at)
-     VALUES ($1, $2, $3, $4, 'host', $5, TRUE, TRUE, TRUE, NOW())
+       (meeting_id, display_name, phone, guest_token, role, user_id, can_speak, can_video, can_screen)
+     VALUES ($1, $2, $3, $4, 'host', $5, TRUE, TRUE, TRUE)
      RETURNING *`,
     [meeting.id, opts.hostName.slice(0, 80), `host-${opts.hostId}`, guestToken, opts.hostId],
   );
@@ -917,6 +978,12 @@ export async function endExternalMeeting(meeting: ExternalMeeting): Promise<void
   }
 }
 
+export type ExtVisit = {
+  startedAt: string;
+  endedAt: string | null;
+  durationSeconds: number;
+};
+
 export type ExtReportRow = {
   id: number;
   displayName: string;
@@ -926,7 +993,12 @@ export type ExtReportRow = {
   joinedAt: string | null;
   leftAt: string | null;
   attendedSeconds: number;
-  joinedAfterMeetingMinutes: number;
+  joinedAfterMeetingSeconds: number;
+  enterCount: number;
+  leaveCount: number;
+  reentryCount: number;
+  airSharePercent: number;
+  visits: ExtVisit[];
 };
 
 export type ExtMeetingReport = {
@@ -941,6 +1013,8 @@ export type ExtMeetingReport = {
     guests: number;
     totalAttendedSeconds: number;
     avgAttendedSeconds: number;
+    totalEnters: number;
+    totalReentries: number;
   };
 };
 
@@ -951,43 +1025,91 @@ function phoneForReport(phone: string): string {
 }
 
 export async function buildExternalMeetingReport(code: string): Promise<ExtMeetingReport | null> {
+  await ensureExternalMeetingSchema();
   const meeting = await loadExternalMeeting(code);
   if (!meeting) return null;
   const { rows: hostRows } = await pool.query(`SELECT full_name FROM users WHERE id = $1`, [meeting.hostId]);
   const hostName = String(hostRows[0]?.full_name || "Admin");
-  const guestsRaw = await listGuests(meeting.id);
-  // Yakunlangan suhbatda banned ham hisobotda ko‘rinsin (chiqarilganlar)
   const { rows: allRows } = await pool.query(
     `SELECT * FROM external_guests WHERE meeting_id = $1 ORDER BY
        CASE role WHEN 'host' THEN 0 WHEN 'cohost' THEN 1 ELSE 2 END, joined_at ASC`,
     [meeting.id],
   );
-  const allGuests = allRows.length ? allRows.map(mapGuest) : guestsRaw;
+  const allGuests = allRows.map(mapGuest);
   const startedMs = meeting.startedAt ? new Date(meeting.startedAt).getTime() : Date.now();
   const endedMs = meeting.endedAt ? new Date(meeting.endedAt).getTime() : Date.now();
   const durationSeconds = Math.max(0, Math.floor((endedMs - startedMs) / 1000));
 
-  const guests: ExtReportRow[] = allGuests.map((g) => {
-    let attended = g.attendedSeconds || 0;
-    if (g.sessionStartedAt) {
-      const end = meeting.endedAt ? new Date(meeting.endedAt).getTime() : Date.now();
-      attended += Math.max(0, Math.floor((end - new Date(g.sessionStartedAt).getTime()) / 1000));
-    } else if (attended === 0 && g.joinedAt) {
-      const end = (g.leftAt ? new Date(g.leftAt).getTime() : endedMs);
-      attended = Math.max(0, Math.floor((end - new Date(g.joinedAt).getTime()) / 1000));
+  const { rows: sessionRows } = await pool.query(
+    `SELECT guest_id, started_at, ended_at, duration_seconds
+       FROM external_guest_sessions
+      WHERE meeting_id = $1
+      ORDER BY started_at ASC`,
+    [meeting.id],
+  );
+  const visitsByGuest = new Map<number, ExtVisit[]>();
+  for (const s of sessionRows) {
+    const gid = Number(s.guest_id);
+    const startedAt = new Date(s.started_at as string).toISOString();
+    const endedAt = s.ended_at ? new Date(s.ended_at as string).toISOString() : meeting.endedAt;
+    let durationSecondsVisit = Number(s.duration_seconds || 0);
+    if (!durationSecondsVisit && startedAt) {
+      const end = endedAt ? new Date(endedAt).getTime() : endedMs;
+      durationSecondsVisit = Math.max(0, Math.floor((end - new Date(startedAt).getTime()) / 1000));
     }
-    const joinedMs = g.joinedAt ? new Date(g.joinedAt).getTime() : startedMs;
-    const joinedAfterMeetingMinutes = Math.max(0, Math.round((joinedMs - startedMs) / 60000));
+    const list = visitsByGuest.get(gid) || [];
+    list.push({ startedAt, endedAt, durationSeconds: durationSecondsVisit });
+    visitsByGuest.set(gid, list);
+  }
+
+  const guests: ExtReportRow[] = allGuests.map((g) => {
+    let visits = visitsByGuest.get(g.id) || [];
+    // Eski ma’lumot: sessiya log yo‘q bo‘lsa — bitta tashrif qilib hisoblaymiz
+    if (!visits.length && g.joinedAt) {
+      const endIso = g.leftAt || meeting.endedAt;
+      const end = endIso ? new Date(endIso).getTime() : endedMs;
+      const dur = Math.max(0, Math.floor((end - new Date(g.joinedAt).getTime()) / 1000));
+      visits = [{ startedAt: g.joinedAt, endedAt: endIso, durationSeconds: dur }];
+    }
+
+    let attended = visits.reduce((s, v) => s + v.durationSeconds, 0);
+    if (attended === 0) {
+      attended = g.attendedSeconds || 0;
+      if (g.sessionStartedAt) {
+        const end = meeting.endedAt ? new Date(meeting.endedAt).getTime() : Date.now();
+        attended += Math.max(0, Math.floor((end - new Date(g.sessionStartedAt).getTime()) / 1000));
+      } else if (attended === 0 && g.joinedAt) {
+        const end = g.leftAt ? new Date(g.leftAt).getTime() : endedMs;
+        attended = Math.max(0, Math.floor((end - new Date(g.joinedAt).getTime()) / 1000));
+      }
+    }
+
+    const firstJoin = visits[0]?.startedAt || g.joinedAt;
+    const lastLeave = visits[visits.length - 1]?.endedAt || g.leftAt || meeting.endedAt;
+    const joinedMs = firstJoin ? new Date(firstJoin).getTime() : startedMs;
+    const joinedAfterMeetingSeconds = Math.max(0, Math.floor((joinedMs - startedMs) / 1000));
+    const enterCount = Math.max(Number((allRows.find((r) => Number(r.id) === g.id) as { enter_count?: number } | undefined)?.enter_count || 0), visits.length, 1);
+    const leaveCount = Math.max(
+      Number((allRows.find((r) => Number(r.id) === g.id) as { leave_count?: number } | undefined)?.leave_count || 0),
+      visits.filter((v) => v.endedAt).length,
+    );
+    const reentryCount = Math.max(0, enterCount - 1);
+
     return {
       id: g.id,
       displayName: g.displayName,
       phone: phoneForReport(g.phone),
       role: g.role,
       accountType: g.userId != null || (g.phone || "").startsWith("host-") ? "platform" : "guest",
-      joinedAt: g.joinedAt,
-      leftAt: g.leftAt || meeting.endedAt,
+      joinedAt: firstJoin,
+      leftAt: lastLeave,
       attendedSeconds: attended,
-      joinedAfterMeetingMinutes,
+      joinedAfterMeetingSeconds,
+      enterCount,
+      leaveCount,
+      reentryCount,
+      airSharePercent: durationSeconds > 0 ? Math.min(100, Math.round((attended / durationSeconds) * 100)) : 0,
+      visits,
     };
   });
 
@@ -1005,6 +1127,8 @@ export async function buildExternalMeetingReport(code: string): Promise<ExtMeeti
       guests: guests.filter((g) => g.role === "participant").length,
       totalAttendedSeconds,
       avgAttendedSeconds: guests.length ? Math.round(totalAttendedSeconds / guests.length) : 0,
+      totalEnters: guests.reduce((s, g) => s + g.enterCount, 0),
+      totalReentries: guests.reduce((s, g) => s + g.reentryCount, 0),
     },
   };
 }

@@ -151,7 +151,7 @@ export const externalApi = {
         body: JSON.stringify({ decision, guestToken }),
       },
     ),
-  mod: (code: string, guestToken: string, action: string, guestId: number) =>
+  mod: (code: string, guestToken: string, action: string, guestId = 0) =>
     api<{ ok: boolean; guests: ExtGuest[]; spotlight: ExtMeeting["spotlight"] }>(
       `/external-meetings/${code}/mod`,
       {

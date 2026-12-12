@@ -9,16 +9,21 @@ import {
 import {
   CheckCircle2,
   Hand,
+  LayoutGrid,
   Loader2,
   LogOut,
+  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
+  Minimize2,
   MonitorUp,
   Phone,
+  Pin,
   Send,
   Shield,
   Signal,
+  Star,
   User,
   Users,
   Video,
@@ -41,6 +46,15 @@ import {
 
 type Phase = "loading" | "form" | "connecting" | "in" | "ended" | "error";
 type SidePanel = "people" | "chat";
+type StagePage = "main" | "gallery";
+type MediaTile = {
+  key: string;
+  identity: string;
+  guestId: number | null;
+  name: string;
+  source: "camera" | "screen";
+  track: RemoteTrack | MediaStreamTrack;
+};
 
 function roleLabel(role: ExtGuestRole): string {
   if (role === "host") return "Admin";
@@ -111,7 +125,7 @@ function VideoTile({
   return (
     <div className={cn("relative overflow-hidden bg-[#0b1220]", large ? "h-full w-full" : "h-28 w-40 rounded-xl")}>
       {track ? (
-        <video ref={ref} className="h-full w-full object-contain" autoPlay playsInline muted={large !== true} />
+        <video ref={ref} className="h-full w-full object-contain" autoPlay playsInline muted />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-white/40">
           <User className="h-10 w-10" />
@@ -147,8 +161,11 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
   const [tick, setTick] = useState(0);
   const [sideOpen, setSideOpen] = useState(true);
   const [sidePanel, setSidePanel] = useState<SidePanel>("people");
+  const [stagePage, setStagePage] = useState<StagePage>("main");
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const roomRef = useRef<Room | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   const isManager = me?.role === "host" || me?.role === "cohost";
   const connectedCount = useMemo(() => {
@@ -288,6 +305,9 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                   : prev,
               );
             }
+            if (data?.type === "spotlight") {
+              setMeeting((prev) => (prev ? { ...prev, spotlight: data.spotlight ?? null } : prev));
+            }
             void refreshState(token);
           }
         } catch {
@@ -319,6 +339,39 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
     return () => window.clearInterval(id);
   }, [phase, guestToken, refreshState]);
 
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  async function toggleFullscreen() {
+    const el = stageRef.current;
+    if (!el) return;
+    try {
+      if (!document.fullscreenElement) {
+        await el.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function setAsMain(guestId: number | null, source: "camera" | "screen") {
+    if (!guestToken || !isManager || guestId == null) return;
+    const action = source === "screen" ? "spotlight-screen" : "spotlight-camera";
+    const res = await externalApi.mod(code, guestToken, action, guestId);
+    setMeeting((prev) => (prev ? { ...prev, spotlight: res.spotlight } : prev));
+  }
+
+  async function clearMain() {
+    if (!guestToken || !isManager) return;
+    const res = await externalApi.mod(code, guestToken, "spotlight-clear");
+    setMeeting((prev) => (prev ? { ...prev, spotlight: res.spotlight } : prev));
+  }
+
   async function handleJoin() {
     setJoining(true);
     setError(null);
@@ -333,40 +386,56 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
     }
   }
 
-  const spotlight = useMemo(() => {
-    if (!room) return null;
-    const meta = meeting?.spotlight;
+  const guestByIdentity = useMemo(() => {
+    const map = new Map<string, ExtGuest>();
+    for (const g of guests) map.set(g.identity, g);
+    return map;
+  }, [guests]);
+
+  /** Barcha ulashilgan kamera/ekranlar — alohida oynalar */
+  const mediaTiles = useMemo((): MediaTile[] => {
+    if (!room) return [];
     const all: Participant[] = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
+    const out: MediaTile[] = [];
     for (const p of all) {
+      const g = guestByIdentity.get(p.identity);
+      const guestId = g?.id ?? (me?.identity === p.identity ? me.id : null);
+      const baseName = g?.displayName || (me?.identity === p.identity ? me.displayName : null) || p.name || "Ishtirokchi";
       for (const pub of p.trackPublications.values()) {
-        if (pub.source === Track.Source.ScreenShare && pub.track && !pub.isMuted) {
-          return { track: pub.track as RemoteTrack, name: `${p.name || "Ishtirokchi"} · ekran`, identity: p.identity };
+        if (!pub.track || pub.isMuted) continue;
+        if (pub.source === Track.Source.Camera) {
+          out.push({
+            key: `${p.identity}-cam`,
+            identity: p.identity,
+            guestId,
+            name: baseName,
+            source: "camera",
+            track: pub.track as RemoteTrack,
+          });
+        } else if (pub.source === Track.Source.ScreenShare) {
+          out.push({
+            key: `${p.identity}-screen`,
+            identity: p.identity,
+            guestId,
+            name: `${baseName} · ekran`,
+            source: "screen",
+            track: pub.track as RemoteTrack,
+          });
         }
       }
     }
-    if (meta?.identity) {
-      const p = all.find((x) => x.identity === meta.identity);
-      if (p) {
-        for (const pub of p.trackPublications.values()) {
-          if (pub.source === Track.Source.Camera && pub.track && !pub.isMuted) {
-            return { track: pub.track as RemoteTrack, name: p.name || "Ishtirokchi", identity: p.identity };
-          }
-        }
-      }
-    }
-    const host = guests.find((g) => g.role === "host");
-    if (host) {
-      const p = all.find((x) => x.identity === host.identity);
-      if (p) {
-        for (const pub of p.trackPublications.values()) {
-          if (pub.source === Track.Source.Camera && pub.track && !pub.isMuted) {
-            return { track: pub.track as RemoteTrack, name: p.name || host.displayName, identity: p.identity };
-          }
-        }
-      }
-    }
-    return null;
-  }, [room, meeting?.spotlight, guests, tick]);
+    return out;
+  }, [room, guestByIdentity, me, tick]);
+
+  /** Faqat admin belgilagan asosiy — avtomatik o‘zgarmaydi */
+  const mainTile = useMemo(() => {
+    const meta = meeting?.spotlight;
+    if (!meta?.identity) return null;
+    return (
+      mediaTiles.find((t) => t.identity === meta.identity && t.source === meta.source) ||
+      null
+    );
+  }, [mediaTiles, meeting?.spotlight]);
 
   const remoteAudios = useMemo(() => {
     if (!room) return [] as { id: string; track: RemoteTrack }[];
@@ -545,26 +614,164 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative min-h-0 flex-1 p-3 sm:p-4">
-          <div className="relative flex h-full min-h-[220px] items-center justify-center overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#10182a] to-[#070b14] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-            {spotlight ? (
-              <VideoTile track={spotlight.track} name={spotlight.name} large />
-            ) : (
-              <div className="px-6 text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10">
-                  <MonitorUp className="h-7 w-7 text-white/35" />
+        <div className="relative flex min-h-0 flex-1 flex-col p-3 sm:p-4">
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition",
+                stagePage === "main" ? "bg-sky-500 text-white" : "bg-white/8 text-white/70 hover:bg-white/12",
+              )}
+              onClick={() => setStagePage("main")}
+            >
+              <Star className="h-3.5 w-3.5" /> Asosiy
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition",
+                stagePage === "gallery" ? "bg-sky-500 text-white" : "bg-white/8 text-white/70 hover:bg-white/12",
+              )}
+              onClick={() => setStagePage("gallery")}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" /> Barcha oynalar
+              <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px]">{mediaTiles.length}</span>
+            </button>
+            {stagePage === "main" ? (
+              <button
+                type="button"
+                className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/8 px-3 text-xs font-semibold text-white/80 hover:bg-white/12"
+                onClick={() => void toggleFullscreen()}
+              >
+                {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                {isFullscreen ? "Chiqish" : "To‘liq ekran"}
+              </button>
+            ) : null}
+            {isManager && meeting?.spotlight ? (
+              <button
+                type="button"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/8 px-3 text-xs font-semibold text-white/70 hover:bg-white/12"
+                onClick={() => void clearMain()}
+              >
+                Asosiyni tozalash
+              </button>
+            ) : null}
+          </div>
+
+          <div
+            ref={stageRef}
+            className={cn(
+              "relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#10182a] to-[#070b14]",
+              isFullscreen && "rounded-none border-0",
+            )}
+          >
+            {stagePage === "main" ? (
+              <div className="relative flex h-full min-h-[220px] items-center justify-center">
+                {mainTile ? (
+                  <VideoTile track={mainTile.track} name={mainTile.name} large />
+                ) : (
+                  <div className="px-6 text-center">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10">
+                      <MonitorUp className="h-7 w-7 text-white/35" />
+                    </div>
+                    <p className="mt-4 text-sm font-medium text-white/75">Asosiy ekran</p>
+                    <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-white/40">
+                      Faqat admin belgilagan kamera yoki ekran shu yerda ko‘rinadi. Boshqalar avtomatik chiqmaydi —
+                      «Barcha oynalar»dan tanlang.
+                    </p>
+                    {mediaTiles.length > 0 ? (
+                      <button
+                        type="button"
+                        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-500/20 px-3 text-xs font-semibold text-sky-300"
+                        onClick={() => setStagePage("gallery")}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" /> Ulashilgan oynalarni ko‘rish ({mediaTiles.length})
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+                <div className="absolute left-3 top-3 flex items-center gap-2">
+                  <span className="rounded-lg bg-black/55 px-2 py-1 font-mono text-[11px] tabular-nums text-white/85 backdrop-blur">
+                    {formatDuration(liveMs)}
+                  </span>
+                  {mainTile ? (
+                    <span className="rounded-lg bg-amber-500/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-300 backdrop-blur">
+                      Asosiy
+                    </span>
+                  ) : null}
                 </div>
-                <p className="mt-4 text-sm font-medium text-white/75">Asosiy ekran</p>
-                <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-white/40">
-                  Hozircha video yoki ekran ulashish yo‘q. Admin ruxsat bersa, shu yerda ko‘rinadi.
-                </p>
+                {isFullscreen ? (
+                  <button
+                    type="button"
+                    className="absolute right-3 top-3 inline-flex h-10 items-center gap-1.5 rounded-xl bg-black/60 px-3 text-xs font-semibold text-white backdrop-blur"
+                    onClick={() => void toggleFullscreen()}
+                  >
+                    <Minimize2 className="h-4 w-4" /> To‘liq ekrandan chiqish
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <div className="h-full min-h-[220px] overflow-y-auto p-3">
+                {mediaTiles.length === 0 ? (
+                  <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-4 text-center">
+                    <VideoOff className="h-8 w-8 text-white/30" />
+                    <p className="mt-3 text-sm text-white/60">Hali hech kim kamera yoki ekran ulashmagan</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {mediaTiles.map((tile) => {
+                      const isMain =
+                        meeting?.spotlight?.identity === tile.identity &&
+                        meeting?.spotlight?.source === tile.source;
+                      return (
+                        <div
+                          key={tile.key}
+                          className={cn(
+                            "relative overflow-hidden rounded-2xl border bg-black/40",
+                            isMain ? "border-amber-400/50 ring-2 ring-amber-400/30" : "border-white/10",
+                          )}
+                        >
+                          <div className="aspect-video">
+                            <VideoTile track={tile.track} name={tile.name} large />
+                          </div>
+                          <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                            <span className="rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white/90 backdrop-blur">
+                              {tile.source === "screen" ? "Ekran" : "Kamera"}
+                            </span>
+                            {isMain ? (
+                              <span className="rounded-md bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-bold text-black">
+                                Asosiy
+                              </span>
+                            ) : null}
+                          </div>
+                          {isManager && tile.guestId != null ? (
+                            <div className="absolute bottom-2 right-2">
+                              {isMain ? (
+                                <button
+                                  type="button"
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-black/70 px-2.5 text-[11px] font-semibold text-white backdrop-blur hover:bg-black/85"
+                                  onClick={() => void clearMain()}
+                                >
+                                  Asosiydan olish
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-sky-500 px-2.5 text-[11px] font-semibold text-white shadow-lg hover:bg-sky-600"
+                                  onClick={() => void setAsMain(tile.guestId, tile.source)}
+                                >
+                                  <Pin className="h-3 w-3" /> Asosiy qilish
+                                </button>
+                              )}
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
-            <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2">
-              <span className="rounded-lg bg-black/50 px-2 py-1 font-mono text-[11px] tabular-nums text-white/80 backdrop-blur">
-                {formatDuration(liveMs)}
-              </span>
-            </div>
           </div>
         </div>
 

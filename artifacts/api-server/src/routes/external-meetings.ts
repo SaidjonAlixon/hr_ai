@@ -341,16 +341,24 @@ router.post("/external-meetings/:code/mod", async (req, res: Response): Promise<
       return;
     }
     const body = (req.body || {}) as { action?: string; guestId?: number };
+    const action = String(body.action || "");
+
+    if (action === "spotlight-clear") {
+      await setSpotlight(meeting, null);
+      res.json({ ok: true, guests: await listGuests(meeting.id), spotlight: meeting.spotlight });
+      return;
+    }
+
     const target = await loadGuest(Number(body.guestId));
     if (!target || target.meetingId !== meeting.id) {
       res.status(404).json({ error: "Ishtirokchi topilmadi" });
       return;
     }
-    if (target.role === "host" && actor.role !== "host") {
+    if (target.role === "host" && actor.role !== "host" && !action.startsWith("spotlight-")) {
       res.status(403).json({ error: "Asosiy adminni boshqarib bo‘lmaydi" });
       return;
     }
-    switch (body.action) {
+    switch (action) {
       case "revoke-speak":
         await revokeGuestMedia(meeting, target, "speak");
         break;
@@ -375,8 +383,8 @@ router.post("/external-meetings/:code/mod", async (req, res: Response): Promise<
       case "spotlight-camera":
         await setSpotlight(meeting, { identity: target.identity, source: "camera" });
         break;
-      case "spotlight-clear":
-        await setSpotlight(meeting, null);
+      case "spotlight-screen":
+        await setSpotlight(meeting, { identity: target.identity, source: "screen" });
         break;
       default:
         res.status(400).json({ error: "Noma’lum amal" });

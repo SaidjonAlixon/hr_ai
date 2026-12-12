@@ -707,11 +707,10 @@ export async function decidePermission(opts: {
       await pool.query(`UPDATE external_guests SET can_speak = TRUE, can_video = TRUE WHERE id = $1`, [guest.id]);
       guest.canSpeak = true;
       guest.canVideo = true;
-      await setSpotlight(opts.meeting, { identity: guest.identity, source: "camera" });
+      // Asosiy ekranni faqat admin tanlaydi — ruxsat berish avtomatik spotlight qilmaydi
     } else if (req.type === "screen") {
       await pool.query(`UPDATE external_guests SET can_screen = TRUE WHERE id = $1`, [guest.id]);
       guest.canScreen = true;
-      await setSpotlight(opts.meeting, { identity: guest.identity, source: "screen" });
     }
     await applyGuestPerms(opts.meeting, guest);
     await sendData(opts.meeting, "ext-mod", {

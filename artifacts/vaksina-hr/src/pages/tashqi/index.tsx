@@ -3,7 +3,11 @@ import {
   Room,
   RoomEvent,
   Track,
+  VideoPresets,
+  ScreenSharePresets,
+  VideoQuality,
   type RemoteTrack,
+  type RemoteTrackPublication,
   type Participant,
 } from "livekit-client";
 import {
@@ -144,7 +148,7 @@ function VideoTile({
     };
   }, [track]);
   return (
-    <div className={cn("relative overflow-hidden bg-[#0b1220]", large ? "h-full w-full" : "h-28 w-40 rounded-xl")}>
+    <div className={cn("relative overflow-hidden bg-black", large ? "h-full w-full" : "h-28 w-40 rounded-xl")}>
       {track ? (
         <video ref={ref} className="h-full w-full object-contain" autoPlay playsInline muted />
       ) : (
@@ -152,7 +156,7 @@ function VideoTile({
           <User className="h-10 w-10" />
         </div>
       )}
-      <div className="absolute bottom-3 left-3 rounded-lg bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+      <div className="absolute bottom-2 left-2 rounded-lg bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm sm:bottom-3 sm:left-3 sm:px-2.5 sm:py-1 sm:text-[11px]">
         {name}
       </div>
     </div>
@@ -180,10 +184,13 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
   const [chatText, setChatText] = useState("");
   const [room, setRoom] = useState<Room | null>(null);
   const [tick, setTick] = useState(0);
-  const [sideOpen, setSideOpen] = useState(true);
+  const [sideOpen, setSideOpen] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true,
+  );
   const [sidePanel, setSidePanel] = useState<SidePanel>("people");
   const [stagePage, setStagePage] = useState<StagePage>("main");
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [cssFullscreen, setCssFullscreen] = useState(false);
   const [ending, setEnding] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const roomRef = useRef<Room | null>(null);
@@ -266,9 +273,23 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
   const enterRoom = useCallback(
     async (ticket: ExtTicket, token: string, guest: ExtGuest, meet: ExtMeeting) => {
       setPhase("connecting");
+      // Uzluksiz va tiniq efir: RED ovoz, simulcast, ekran ulashish uchun yuqori bitrate
       const r = new Room({
         adaptiveStream: true,
         dynacast: true,
+        disconnectOnPageLeave: true,
+        videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+        audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        publishDefaults: {
+          simulcast: true,
+          videoEncoding: { maxBitrate: 1_200_000, maxFramerate: 30 },
+          videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+          screenShareEncoding: { maxBitrate: 2_500_000, maxFramerate: 30 },
+          screenShareSimulcastLayers: [ScreenSharePresets.h720fps5],
+          degradationPreference: "maintain-resolution",
+          dtx: false,
+          red: true,
+        },
       });
       roomRef.current = r;
       setRoom(r);
@@ -338,7 +359,7 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
         }
       });
 
-      await r.connect(ticket.url, ticket.token);
+      await r.connect(ticket.url, ticket.token, { autoSubscribe: true });
       await r.localParticipant.setMicrophoneEnabled(false);
       await r.localParticipant.setCameraEnabled(false);
       setGuestToken(token);
@@ -363,23 +384,55 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
   }, [phase, guestToken, refreshState]);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFs = () => {
+      const native = Boolean(document.fullscreenElement);
+      setIsFullscreen(native || cssFullscreen);
+      if (!native && !cssFullscreen) setIsFullscreen(false);
+    };
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
-  }, []);
+  }, [cssFullscreen]);
+
+  useEffect(() => {
+    setIsFullscreen(Boolean(document.fullscreenElement) || cssFullscreen);
+  }, [cssFullscreen]);
 
   async function toggleFullscreen() {
+    // CSS overlay — iOS/Safari ham to‘liq keng ekran
+    if (cssFullscreen || document.fullscreenElement) {
+      setCssFullscreen(false);
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+      } catch {
+        /* ignore */
+      }
+      setIsFullscreen(false);
+      return;
+    }
     const el = stageRef.current;
-    if (!el) return;
+    setSideOpen(false);
+    setStagePage("main");
     try {
-      if (!document.fullscreenElement) {
+      if (el && typeof el.requestFullscreen === "function") {
         await el.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+        setIsFullscreen(true);
+        return;
+      }
+    } catch {
+      /* CSS fallback */
+    }
+    // Video element webkitEnterFullscreen (iOS)
+    try {
+      const vid = el?.querySelector("video") as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+      if (vid?.webkitEnterFullscreen) {
+        vid.webkitEnterFullscreen();
+        return;
       }
     } catch {
       /* ignore */
     }
+    setCssFullscreen(true);
+    setIsFullscreen(true);
   }
 
   async function setAsMain(guestId: number | null, source: "camera" | "screen") {
@@ -459,6 +512,19 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
       null
     );
   }, [mediaTiles, meeting?.spotlight]);
+
+  /** Asosiy efir — eng yuqori sifat */
+  useEffect(() => {
+    if (!room || !mainTile) return;
+    const all: Participant[] = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
+    const p = all.find((x) => x.identity === mainTile.identity);
+    if (!p || p === room.localParticipant) return;
+    for (const pub of p.trackPublications.values()) {
+      if (pub.track === mainTile.track && typeof (pub as RemoteTrackPublication).setVideoQuality === "function") {
+        void (pub as RemoteTrackPublication).setVideoQuality(VideoQuality.HIGH);
+      }
+    }
+  }, [room, mainTile, tick]);
 
   const remoteAudios = useMemo(() => {
     if (!room) return [] as { id: string; track: RemoteTrack }[];
@@ -689,84 +755,92 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative flex min-h-0 flex-1 flex-col p-3 sm:p-4">
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition",
-                stagePage === "main" ? "bg-sky-500 text-white" : "bg-white/8 text-white/70 hover:bg-white/12",
-              )}
-              onClick={() => setStagePage("main")}
-            >
-              <Star className="h-3.5 w-3.5" /> Asosiy
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition",
-                stagePage === "gallery" ? "bg-sky-500 text-white" : "bg-white/8 text-white/70 hover:bg-white/12",
-              )}
-              onClick={() => setStagePage("gallery")}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" /> Barcha oynalar
-              <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px]">{mediaTiles.length}</span>
-            </button>
-            {stagePage === "main" ? (
+      <div className={cn("flex min-h-0 flex-1 flex-col lg:flex-row", (isFullscreen || cssFullscreen) && "fixed inset-0 z-[200] bg-black")}>
+        <div
+          className={cn(
+            "relative flex min-h-0 flex-1 flex-col p-2 sm:p-4",
+            (isFullscreen || cssFullscreen) && "p-0",
+          )}
+        >
+          {!(isFullscreen || cssFullscreen) ? (
+            <div className="mb-1.5 flex flex-wrap items-center gap-1 sm:mb-2 sm:gap-1.5">
               <button
                 type="button"
-                className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/8 px-3 text-xs font-semibold text-white/80 hover:bg-white/12"
-                onClick={() => void toggleFullscreen()}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition sm:h-9 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-xs",
+                  stagePage === "main" ? "bg-sky-500 text-white" : "bg-white/8 text-white/70 hover:bg-white/12",
+                )}
+                onClick={() => setStagePage("main")}
               >
-                {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-                {isFullscreen ? "Chiqish" : "To‘liq ekran"}
+                <Star className="h-3.5 w-3.5" /> Asosiy
               </button>
-            ) : null}
-            {isManager && meeting?.spotlight ? (
               <button
                 type="button"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/8 px-3 text-xs font-semibold text-white/70 hover:bg-white/12"
-                onClick={() => void clearMain()}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition sm:h-9 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-xs",
+                  stagePage === "gallery" ? "bg-sky-500 text-white" : "bg-white/8 text-white/70 hover:bg-white/12",
+                )}
+                onClick={() => setStagePage("gallery")}
               >
-                Asosiyni tozalash
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span className="hidden xs:inline sm:inline">Barcha</span>
+                <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[10px]">{mediaTiles.length}</span>
               </button>
-            ) : null}
-          </div>
+              {stagePage === "main" ? (
+                <button
+                  type="button"
+                  className="ml-auto inline-flex h-8 items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 text-[11px] font-semibold text-sky-200 sm:h-9 sm:gap-1.5 sm:rounded-xl sm:px-3 sm:text-xs"
+                  onClick={() => void toggleFullscreen()}
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  To‘liq
+                </button>
+              ) : null}
+              {isManager && meeting?.spotlight ? (
+                <button
+                  type="button"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-white/8 px-2.5 text-[11px] font-semibold text-white/70 sm:h-9 sm:rounded-xl sm:px-3 sm:text-xs"
+                  onClick={() => void clearMain()}
+                >
+                  Tozalash
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           <div
             ref={stageRef}
             className={cn(
-              "relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-b from-[#10182a] to-[#070b14]",
-              isFullscreen && "rounded-none border-0",
+              "relative min-h-0 flex-1 overflow-hidden rounded-xl border border-white/[0.07] bg-black sm:rounded-2xl",
+              "min-h-[42vh] sm:min-h-0",
+              (isFullscreen || cssFullscreen) && "fixed inset-0 z-[210] min-h-[100dvh] rounded-none border-0",
             )}
           >
             {stagePage === "main" ? (
-              <div className="relative flex h-full min-h-[220px] items-center justify-center">
+              <div className="relative flex h-full min-h-[42vh] items-center justify-center sm:min-h-[220px]">
                 {mainTile ? (
                   <VideoTile track={mainTile.track} name={mainTile.name} large />
                 ) : (
                   <div className="px-6 text-center">
-                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10">
-                      <MonitorUp className="h-7 w-7 text-white/35" />
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10 sm:h-16 sm:w-16">
+                      <MonitorUp className="h-6 w-6 text-white/35 sm:h-7 sm:w-7" />
                     </div>
-                    <p className="mt-4 text-sm font-medium text-white/75">Asosiy ekran</p>
-                    <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-white/40">
-                      Faqat admin belgilagan kamera yoki ekran shu yerda ko‘rinadi. Boshqalar avtomatik chiqmaydi —
-                      «Barcha oynalar»dan tanlang.
+                    <p className="mt-3 text-sm font-medium text-white/75">Asosiy ekran</p>
+                    <p className="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-white/40 sm:text-xs">
+                      Faqat admin belgilagan kamera yoki ekran shu yerda. «To‘liq» — keng ekran.
                     </p>
                     {mediaTiles.length > 0 ? (
                       <button
                         type="button"
-                        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-500/20 px-3 text-xs font-semibold text-sky-300"
+                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-500/20 px-3 text-xs font-semibold text-sky-300"
                         onClick={() => setStagePage("gallery")}
                       >
-                        <LayoutGrid className="h-3.5 w-3.5" /> Ulashilgan oynalarni ko‘rish ({mediaTiles.length})
+                        <LayoutGrid className="h-3.5 w-3.5" /> Ulashilganlar ({mediaTiles.length})
                       </button>
                     ) : null}
                   </div>
                 )}
-                <div className="absolute left-3 top-3 flex items-center gap-2">
+                <div className="absolute left-2 top-2 flex items-center gap-2 sm:left-3 sm:top-3">
                   <span className="rounded-lg bg-black/55 px-2 py-1 font-mono text-[11px] tabular-nums text-white/85 backdrop-blur">
                     {formatDuration(liveMs)}
                   </span>
@@ -776,13 +850,13 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                     </span>
                   ) : null}
                 </div>
-                {isFullscreen ? (
+                {(isFullscreen || cssFullscreen) ? (
                   <button
                     type="button"
-                    className="absolute right-3 top-3 inline-flex h-10 items-center gap-1.5 rounded-xl bg-black/60 px-3 text-xs font-semibold text-white backdrop-blur"
+                    className="absolute right-3 top-3 z-20 inline-flex h-11 items-center gap-1.5 rounded-xl bg-black/70 px-4 text-xs font-semibold text-white backdrop-blur"
                     onClick={() => void toggleFullscreen()}
                   >
-                    <Minimize2 className="h-4 w-4" /> To‘liq ekrandan chiqish
+                    <Minimize2 className="h-4 w-4" /> Chiqish
                   </button>
                 ) : null}
               </div>
@@ -851,13 +925,13 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
           </div>
         </div>
 
-        {sideOpen ? (
-          <aside className="flex max-h-[48vh] w-full flex-col border-t border-white/[0.08] bg-[#0c1220] lg:max-h-none lg:w-[400px] lg:border-l lg:border-t-0">
-            <div className="flex items-center gap-1 border-b border-white/[0.08] p-2">
+        {sideOpen && !(isFullscreen || cssFullscreen) ? (
+          <aside className="flex max-h-[30vh] w-full shrink-0 flex-col border-t border-white/[0.08] bg-[#0c1220] lg:max-h-none lg:w-[360px] lg:border-l lg:border-t-0">
+            <div className="flex items-center gap-1 border-b border-white/[0.08] px-1.5 py-1 sm:p-2">
               <button
                 type="button"
                 className={cn(
-                  "flex-1 rounded-xl py-2 text-xs font-semibold transition",
+                  "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition sm:rounded-xl sm:py-2 sm:text-xs",
                   sidePanel === "people" ? "bg-white/10 text-white" : "text-white/50 hover:text-white/80",
                 )}
                 onClick={() => setSidePanel("people")}
@@ -867,12 +941,19 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
               <button
                 type="button"
                 className={cn(
-                  "flex-1 rounded-xl py-2 text-xs font-semibold transition",
+                  "flex-1 rounded-lg py-1.5 text-[11px] font-semibold transition sm:rounded-xl sm:py-2 sm:text-xs",
                   sidePanel === "chat" ? "bg-white/10 text-white" : "text-white/50 hover:text-white/80",
                 )}
                 onClick={() => setSidePanel("chat")}
               >
                 Chat
+              </button>
+              <button
+                type="button"
+                className="rounded-lg px-2 py-1.5 text-[10px] font-semibold text-white/45 hover:bg-white/10 lg:hidden"
+                onClick={() => setSideOpen(false)}
+              >
+                Yopish
               </button>
             </div>
 
@@ -917,29 +998,29 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
             ) : null}
 
             {sidePanel === "people" ? (
-              <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                <div className="mb-3 flex items-center justify-between text-[11px] text-white/45">
-                  <span>{connectedCount} hozir ulangan</span>
+              <div className="min-h-0 flex-1 overflow-y-auto p-1.5 sm:p-3">
+                <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] text-white/45 sm:mb-3 sm:text-[11px]">
+                  <span>{connectedCount} ulangan</span>
                   <span>{guests.length} jami</span>
                 </div>
-                <ul className="space-y-2">
+                <ul className="space-y-1 sm:space-y-2">
                   {guests.map((g) => {
                     const online = liveSet.has(g.identity) || g.id === me?.id;
                     const isMe = g.id === me?.id;
                     return (
                       <li
                         key={g.id}
-                        className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-white/[0.06] to-white/[0.02] p-3 shadow-sm"
+                        className="rounded-xl border border-white/[0.07] bg-white/[0.04] px-2 py-1.5 sm:rounded-2xl sm:p-3"
                       >
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-center gap-2 sm:items-start sm:gap-3">
                           <div className="relative shrink-0">
                             <div
                               className={cn(
-                                "flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold",
+                                "flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold sm:h-11 sm:w-11 sm:text-xs",
                                 g.role === "host"
-                                  ? "bg-amber-500/20 text-amber-300 ring-2 ring-amber-400/40"
+                                  ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40 sm:ring-2"
                                   : g.role === "cohost"
-                                    ? "bg-sky-500/20 text-sky-300 ring-2 ring-sky-400/30"
+                                    ? "bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/30 sm:ring-2"
                                     : "bg-white/10 text-white/80",
                               )}
                             >
@@ -947,20 +1028,20 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                             </div>
                             <span
                               className={cn(
-                                "absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#0c1220]",
+                                "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0c1220] sm:h-3 sm:w-3",
                                 online ? "bg-emerald-400" : "bg-white/25",
                               )}
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="truncate text-sm font-semibold tracking-tight">
+                            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+                              <p className="truncate text-xs font-semibold tracking-tight sm:text-sm">
                                 {g.displayName}
                                 {isMe ? <span className="ml-1 text-[10px] font-medium text-white/40">(siz)</span> : null}
                               </p>
                               <span
                                 className={cn(
-                                  "rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
+                                  "rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide sm:rounded-md sm:px-1.5 sm:text-[10px]",
                                   g.role === "host"
                                     ? "bg-amber-500/20 text-amber-300"
                                     : g.role === "cohost"
@@ -971,13 +1052,14 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                                 {roleLabel(g.role)}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-white/55">
+                            <p className="mt-0.5 hidden truncate text-[11px] text-white/55 sm:block">
                               {accountLabel(g)}
                               {phoneLabel(g) !== "—" ? ` · ${phoneLabel(g)}` : ""}
                             </p>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] text-white/40">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-white/40 sm:mt-1.5 sm:gap-2">
                               <span className={online ? "text-emerald-400" : ""}>
-                                {online ? "● Ulangan" : "○ Kutmoqda"}
+                                {online ? "●" : "○"}
+                                <span className="ml-0.5 hidden sm:inline">{online ? "Ulangan" : "Kutmoqda"}</span>
                               </span>
                               <span className="inline-flex items-center gap-0.5">
                                 {g.canSpeak ? <Mic className="h-3 w-3 text-emerald-400" /> : <MicOff className="h-3 w-3" />}
@@ -987,19 +1069,19 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                           </div>
                         </div>
                         {isManager && g.role === "participant" && guestToken ? (
-                          <div className="mt-2.5 flex gap-2 border-t border-white/[0.06] pt-2.5">
+                          <div className="mt-1.5 flex gap-1.5 border-t border-white/[0.06] pt-1.5 sm:mt-2.5 sm:gap-2 sm:pt-2.5">
                             <button
                               type="button"
-                              className="h-8 flex-1 rounded-lg bg-sky-500/15 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25"
+                              className="h-7 flex-1 rounded-lg bg-sky-500/15 text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 sm:h-8 sm:text-[11px]"
                               onClick={() =>
                                 void externalApi.mod(code, guestToken, "make-cohost", g.id).then(() => refreshState(guestToken))
                               }
                             >
-                              Yordamchi qilish
+                              Yordamchi
                             </button>
                             <button
                               type="button"
-                              className="h-8 flex-1 rounded-lg bg-rose-500/15 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25"
+                              className="h-7 flex-1 rounded-lg bg-rose-500/15 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/25 sm:h-8 sm:text-[11px]"
                               onClick={() =>
                                 void externalApi.mod(code, guestToken, "kick", g.id).then(() => refreshState(guestToken))
                               }
@@ -1053,22 +1135,35 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
         ) : null}
       </div>
 
-      <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.08] bg-[#0c1220]/95 px-3 py-3 backdrop-blur">
+      {!(isFullscreen || cssFullscreen) ? (
+      <footer className="flex flex-wrap items-center justify-center gap-1.5 border-t border-white/[0.08] bg-[#0c1220]/95 px-2 py-2 backdrop-blur sm:gap-2 sm:px-3 sm:py-3">
+        {!sideOpen ? (
+          <button
+            type="button"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold hover:bg-white/15 sm:h-11 sm:px-4 sm:text-xs lg:hidden"
+            onClick={() => {
+              setSidePanel("people");
+              setSideOpen(true);
+            }}
+          >
+            <Users className="h-4 w-4" /> {guests.length}
+          </button>
+        ) : null}
         {!isManager ? (
           <>
             <button
               type="button"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold hover:bg-white/15"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold hover:bg-white/15 sm:h-11 sm:gap-2 sm:px-4 sm:text-xs"
               onClick={() => guestToken && void externalApi.request(code, guestToken, "speak")}
             >
-              <Hand className="h-4 w-4" /> Gapirishni so‘rash
+              <Hand className="h-4 w-4" /> Gapirish
             </button>
             <button
               type="button"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold hover:bg-white/15"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold hover:bg-white/15 sm:h-11 sm:gap-2 sm:px-4 sm:text-xs"
               onClick={() => guestToken && void externalApi.request(code, guestToken, "video")}
             >
-              <Video className="h-4 w-4" /> Video so‘rash
+              <Video className="h-4 w-4" /> Video
             </button>
           </>
         ) : null}
@@ -1076,7 +1171,7 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
         {me?.canSpeak || isManager ? (
           <button
             type="button"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold sm:h-11 sm:gap-2 sm:px-4 sm:text-xs"
             onClick={() => {
               const on = room?.localParticipant.isMicrophoneEnabled;
               void room?.localParticipant.setMicrophoneEnabled(!on);
@@ -1084,32 +1179,37 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
             }}
           >
             {room?.localParticipant.isMicrophoneEnabled ? <Mic className="h-4 w-4 text-emerald-400" /> : <MicOff className="h-4 w-4" />}
-            Mikrofon
+            Mic
           </button>
         ) : null}
 
         {me?.canVideo || isManager ? (
           <button
             type="button"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold sm:h-11 sm:gap-2 sm:px-4 sm:text-xs"
             onClick={() => {
               const on = room?.localParticipant.isCameraEnabled;
-              void room?.localParticipant.setCameraEnabled(!on);
+              void room?.localParticipant.setCameraEnabled(!on, {
+                resolution: VideoPresets.h720.resolution,
+              });
               setTick((x) => x + 1);
             }}
           >
             {room?.localParticipant.isCameraEnabled ? <Video className="h-4 w-4 text-emerald-400" /> : <VideoOff className="h-4 w-4" />}
-            Kamera
+            Cam
           </button>
         ) : null}
 
         {me?.canScreen || isManager ? (
           <button
             type="button"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-xs font-semibold"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[11px] font-semibold sm:h-11 sm:gap-2 sm:px-4 sm:text-xs"
             onClick={() => {
               const on = room?.localParticipant.isScreenShareEnabled;
-              void room?.localParticipant.setScreenShareEnabled(!on);
+              void room?.localParticipant.setScreenShareEnabled(!on, {
+                audio: true,
+                contentHint: "detail",
+              });
               setTick((x) => x + 1);
             }}
           >
@@ -1117,6 +1217,7 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
           </button>
         ) : null}
       </footer>
+      ) : null}
     </div>
   );
 }

@@ -45,9 +45,8 @@ export function ExternalMeetingTab() {
   const createMut = useMutation({
     mutationFn: () => externalApi.create(title.trim(), description.trim()),
     onSuccess: (res) => {
-      // Token saqlanmaydi — admin ham faqat link orqali ism+telefon bilan kiradi
       try {
-        localStorage.removeItem(guestTokenKey(res.meeting.code));
+        localStorage.setItem(guestTokenKey(res.meeting.code), res.guestToken);
       } catch {
         /* ignore */
       }
@@ -57,7 +56,7 @@ export function ExternalMeetingTab() {
       void qc.invalidateQueries({ queryKey: ["external-meetings"] });
       toast({
         title: "Tashqi suhbat yaratildi",
-        description: "Havolani yuboring. Kirish faqat shu link + ism/telefon orqali.",
+        description: "Havolani yuboring. Siz akkauntingizdan to‘g‘ridan kirishingiz mumkin.",
       });
       void copyText(res.link);
     },
@@ -92,9 +91,9 @@ export function ExternalMeetingTab() {
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold tracking-tight">Tashqi jonli suhbat</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Kirish faqat yaratilgan link orqali. Platformada ro‘yxatdan o‘tgan yoki o‘tmagan — hammasi (shu jumladan
-              admin) ism va telefon kiritib qo‘shiladi. Boshqa yo‘l bilan kirib bo‘lmaydi. Mikrofon/kamera boshida
-              o‘chiq; ruxsat so‘rovlarini siz tasdiqlaysiz. Asosiy ekranda faqat ruxsat berilgan video yoki ekran.
+              Mehmonlar faqat yaratilgan link orqali ism va telefon kiritib kiradi. Siz (admin) akkaunt ichidan
+              «Kirish» bilan to‘g‘ridan qo‘shilasiz. Mikrofon/kamera mehmonlarda boshida o‘chiq; ruxsat so‘rovlarini
+              siz tasdiqlaysiz. Asosiy ekranda faqat ruxsat berilgan video yoki ekran.
             </p>
           </div>
         </div>

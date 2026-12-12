@@ -123,7 +123,6 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
           setPhase("ended");
           return;
         }
-        // Faqat shu linkdagi oldingi sessiya (ism+telefon bilan kirgan) — avtomatik admin kirish yo‘q
         const saved = localStorage.getItem(guestTokenKey(code));
         if (saved) {
           try {
@@ -138,6 +137,16 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
           } catch {
             localStorage.removeItem(guestTokenKey(code));
           }
+        }
+        // Admin/host — akkaunt ichidan formasiz
+        try {
+          const host = await externalApi.hostJoin(code);
+          if (cancelled) return;
+          localStorage.setItem(guestTokenKey(code), host.guestToken);
+          await enterRoom(host.ticket, host.guestToken, host.guest, host.meeting);
+          return;
+        } catch {
+          /* mehmon formasi */
         }
         setPhase("form");
       } catch (e) {

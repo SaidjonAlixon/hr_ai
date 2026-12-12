@@ -29,6 +29,7 @@ export type ExtGuest = {
   meetingId?: number;
   userId?: number | null;
   banned?: boolean;
+  joinedAt?: string | null;
 };
 
 export type ExtPermRequest = {
@@ -131,6 +132,7 @@ export const externalApi = {
       meeting: ExtMeeting;
       me: ExtGuest;
       guests: ExtGuest[];
+      liveIdentities: string[];
       pendingRequests: ExtPermRequest[];
       messages: ExtMessage[];
     }>(`/external-meetings/${code}/state`, { guestToken }),

@@ -18,6 +18,7 @@ import {
   listGuests,
   listMessages,
   listPendingRequests,
+  liveParticipantIdentities,
   loadExternalMeeting,
   loadGuest,
   loadGuestByToken,
@@ -27,6 +28,8 @@ import {
   rejoinWithGuestToken,
   requestPermission,
   revokeGuestMedia,
+  serializeGuest,
+  serializeMeeting,
   setSpotlight,
   type ExtReqType,
 } from "../lib/external-meetings";
@@ -149,23 +152,8 @@ router.post("/external-meetings/:code/host-join", requireAuth, async (req: AuthR
     }
     res.json({
       guestToken: result.guestToken,
-      guest: {
-        id: result.guest.id,
-        displayName: result.guest.displayName,
-        phone: result.guest.phone,
-        role: result.guest.role,
-        canSpeak: result.guest.canSpeak,
-        canVideo: result.guest.canVideo,
-        canScreen: result.guest.canScreen,
-        identity: result.guest.identity,
-      },
-      meeting: {
-        code: result.meeting.code,
-        title: result.meeting.title,
-        description: result.meeting.description,
-        status: result.meeting.status,
-        spotlight: result.meeting.spotlight,
-      },
+      guest: serializeGuest(result.guest),
+      meeting: serializeMeeting(result.meeting),
       ticket: result.ticket,
     });
   } catch (err) {
@@ -196,23 +184,8 @@ router.post("/external-meetings/:code/join", optionalAuth, async (req: AuthReque
     }
     res.json({
       guestToken: result.guestToken,
-      guest: {
-        id: result.guest.id,
-        displayName: result.guest.displayName,
-        phone: result.guest.phone,
-        role: result.guest.role,
-        canSpeak: result.guest.canSpeak,
-        canVideo: result.guest.canVideo,
-        canScreen: result.guest.canScreen,
-        identity: result.guest.identity,
-      },
-      meeting: {
-        code: result.meeting.code,
-        title: result.meeting.title,
-        description: result.meeting.description,
-        status: result.meeting.status,
-        spotlight: result.meeting.spotlight,
-      },
+      guest: serializeGuest(result.guest),
+      meeting: serializeMeeting(result.meeting),
       ticket: result.ticket,
     });
   } catch (err) {
@@ -236,23 +209,8 @@ router.post("/external-meetings/:code/rejoin", async (req, res: Response): Promi
       return;
     }
     res.json({
-      guest: {
-        id: result.guest.id,
-        displayName: result.guest.displayName,
-        phone: result.guest.phone,
-        role: result.guest.role,
-        canSpeak: result.guest.canSpeak,
-        canVideo: result.guest.canVideo,
-        canScreen: result.guest.canScreen,
-        identity: result.guest.identity,
-      },
-      meeting: {
-        code: result.meeting.code,
-        title: result.meeting.title,
-        description: result.meeting.description,
-        status: result.meeting.status,
-        spotlight: result.meeting.spotlight,
-      },
+      guest: serializeGuest(result.guest),
+      meeting: serializeMeeting(result.meeting),
       ticket: result.ticket,
       pendingRequests: canManageExternal(result.meeting, result.guest)
         ? await listPendingRequests(result.meeting.id)
@@ -280,24 +238,12 @@ router.get("/external-meetings/:code/state", async (req, res: Response): Promise
       return;
     }
     const manager = canManageExternal(meeting, guest);
+    const liveIds = await liveParticipantIdentities(meeting);
     res.json({
-      meeting: {
-        code: meeting.code,
-        title: meeting.title,
-        description: meeting.description,
-        status: meeting.status,
-        spotlight: meeting.spotlight,
-      },
-      me: {
-        id: guest.id,
-        displayName: guest.displayName,
-        role: guest.role,
-        canSpeak: guest.canSpeak,
-        canVideo: guest.canVideo,
-        canScreen: guest.canScreen,
-        identity: guest.identity,
-      },
-      guests: await listGuests(meeting.id),
+      meeting: serializeMeeting(meeting),
+      me: serializeGuest(guest),
+      guests: (await listGuests(meeting.id)).map(serializeGuest),
+      liveIdentities: liveIds,
       pendingRequests: manager ? await listPendingRequests(meeting.id) : [],
       messages: await listMessages(meeting.id),
     });

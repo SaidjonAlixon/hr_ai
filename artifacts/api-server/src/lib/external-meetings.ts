@@ -47,6 +47,7 @@ export type ExternalGuest = {
   canScreen: boolean;
   banned: boolean;
   identity: string;
+  joinedAt: string | null;
 };
 
 export type ExtPermRequest = {
@@ -199,6 +200,37 @@ function mapGuest(r: Record<string, unknown>): ExternalGuest {
     canScreen: Boolean(r.can_screen),
     banned: Boolean(r.banned),
     identity: guestIdentity(Number(r.id)),
+    joinedAt: r.joined_at ? new Date(r.joined_at as string).toISOString() : null,
+  };
+}
+
+/** API javoblarida meeting maydonlari */
+export function serializeMeeting(m: ExternalMeeting, extra?: Record<string, unknown>) {
+  return {
+    code: m.code,
+    title: m.title,
+    description: m.description,
+    status: m.status,
+    spotlight: m.spotlight,
+    startedAt: m.startedAt,
+    endedAt: m.endedAt,
+    ...extra,
+  };
+}
+
+export function serializeGuest(g: ExternalGuest) {
+  return {
+    id: g.id,
+    displayName: g.displayName,
+    phone: g.phone,
+    role: g.role,
+    userId: g.userId,
+    canSpeak: g.canSpeak,
+    canVideo: g.canVideo,
+    canScreen: g.canScreen,
+    identity: g.identity,
+    joinedAt: g.joinedAt,
+    meetingId: g.meetingId,
   };
 }
 

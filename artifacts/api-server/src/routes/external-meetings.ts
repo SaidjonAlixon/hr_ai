@@ -442,17 +442,23 @@ router.post("/external-meetings/:code/messages", async (req, res: Response): Pro
   }
 });
 
-router.post("/external-meetings/:code/end", requireAuth, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post("/external-meetings/:code/end", optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const code = String(req.params.code || "").toUpperCase();
-    const actor = await loadActor(req);
     const meeting = await loadExternalMeeting(code);
-    if (!meeting || !actor) {
+    if (!meeting) {
       res.status(404).json({ error: "Topilmadi" });
       return;
     }
-    if (meeting.hostId !== actor.id && !hasFullPlatformAccess(actor.role)) {
-      res.status(403).json({ error: "Faqat tashkilotchi yakunlaydi" });
+    const token = guestTokenOf(req);
+    const guest = token ? await loadGuestByToken(token) : null;
+    const actor = req.userId ? await loadActor(req) : null;
+    const asHostGuest = Boolean(guest && guest.meetingId === meeting.id && guest.role === "host");
+    const asPlatform =
+      Boolean(actor) &&
+      (meeting.hostId === actor!.id || hasFullPlatformAccess(actor!.role));
+    if (!asHostGuest && !asPlatform) {
+      res.status(403).json({ error: "Faqat admin yakunlaydi" });
       return;
     }
     await endExternalMeeting(meeting);

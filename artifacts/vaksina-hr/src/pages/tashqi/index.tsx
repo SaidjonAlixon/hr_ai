@@ -19,6 +19,7 @@ import {
   Minimize2,
   MonitorUp,
   Phone,
+  PhoneOff,
   Pin,
   Send,
   Shield,
@@ -163,11 +164,13 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
   const [sidePanel, setSidePanel] = useState<SidePanel>("people");
   const [stagePage, setStagePage] = useState<StagePage>("main");
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const roomRef = useRef<Room | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const isManager = me?.role === "host" || me?.role === "cohost";
+  const isHostAdmin = me?.role === "host";
   const connectedCount = useMemo(() => {
     const set = new Set(liveIdentities);
     return guests.filter((g) => set.has(g.identity)).length || (phase === "in" ? 1 : 0);
@@ -617,9 +620,35 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
             <MessageSquare className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Chat</span>
           </button>
+          {isHostAdmin ? (
+            <button
+              type="button"
+              disabled={ending}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
+              onClick={() => {
+                if (ending) return;
+                if (!window.confirm("Suhbatni hamma uchun yakunlaysizmi? Keyin PDF hisobot yuklab olish mumkin.")) return;
+                setEnding(true);
+                void (async () => {
+                  try {
+                    await externalApi.end(code, guestToken);
+                    void room?.disconnect();
+                    setPhase("ended");
+                  } catch (e) {
+                    setError((e as Error).message);
+                    setEnding(false);
+                  }
+                })();
+              }}
+            >
+              {ending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PhoneOff className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">Suhbatni yakunlash</span>
+              <span className="sm:hidden">Yakunlash</span>
+            </button>
+          ) : null}
           <button
             type="button"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-500/15 px-3 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-semibold text-white/80 hover:bg-white/15"
             onClick={() => {
               if (guestToken) void externalApi.leave(code, guestToken).catch(() => {});
               void room?.disconnect();

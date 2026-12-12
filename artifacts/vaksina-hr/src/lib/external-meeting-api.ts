@@ -168,7 +168,12 @@ export const externalApi = {
       guestToken,
       body: JSON.stringify({ text, guestToken }),
     }),
-  end: (code: string) => api<{ ok: boolean }>(`/external-meetings/${code}/end`, { method: "POST", body: "{}" }),
+  end: (code: string, guestToken?: string | null) =>
+    api<{ ok: boolean }>(`/external-meetings/${code}/end`, {
+      method: "POST",
+      guestToken: guestToken || undefined,
+      body: JSON.stringify(guestToken ? { guestToken } : {}),
+    }),
   leave: (code: string, guestToken: string) =>
     api<{ ok: boolean }>(`/external-meetings/${code}/leave`, {
       method: "POST",

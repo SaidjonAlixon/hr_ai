@@ -418,69 +418,13 @@ export async function publicMeetingInfo(code: string): Promise<{
   };
 }
 
-/** Platformadagi admin/host — autentifikatsiya bilan kirish (ism/telefon so‘ralmaydi) */
-export async function joinAsHostUser(opts: {
-  code: string;
-  userId: number;
-  fullName: string;
-  userRole?: string | null;
-}): Promise<
-  | { ok: true; guestToken: string; guest: ExternalGuest; meeting: ExternalMeeting; ticket: { url: string; token: string; identity: string } }
-  | { ok: false; status: number; error: string }
-> {
-  const meeting = await loadExternalMeeting(opts.code);
-  if (!meeting) return { ok: false, status: 404, error: "Suhbat topilmadi" };
-  if (meeting.status === "ended" || meeting.status === "cancelled") {
-    return { ok: false, status: 410, error: "Suhbat yakunlangan" };
-  }
-  if (!liveKitConfig()) return { ok: false, status: 503, error: "Media server tayyor emas" };
-  if (meeting.hostId !== opts.userId && !hasFullPlatformAccess(opts.userRole)) {
-    return { ok: false, status: 403, error: "Faqat tashkilotchi yoki admin kiradi" };
-  }
-
-  const existing = await pool.query(
-    `SELECT * FROM external_guests WHERE meeting_id = $1 AND user_id = $2 AND banned = FALSE ORDER BY id DESC LIMIT 1`,
-    [meeting.id, opts.userId],
-  );
-  let guest: ExternalGuest;
-  let guestToken: string;
-  if (existing.rows[0]) {
-    guest = mapGuest(existing.rows[0]);
-    guestToken = String(existing.rows[0].guest_token);
-    await pool.query(
-      `UPDATE external_guests
-          SET display_name = $2, role = 'host', can_speak = TRUE, can_video = TRUE, can_screen = TRUE,
-              last_seen_at = NOW(), left_at = NULL
-        WHERE id = $1`,
-      [guest.id, opts.fullName.slice(0, 80)],
-    );
-    guest = {
-      ...guest,
-      displayName: opts.fullName.slice(0, 80),
-      role: "host",
-      canSpeak: true,
-      canVideo: true,
-      canScreen: true,
-    };
-  } else {
-    guestToken = newGuestToken();
-    const { rows } = await pool.query(
-      `INSERT INTO external_guests
-         (meeting_id, display_name, phone, guest_token, role, user_id, can_speak, can_video, can_screen)
-       VALUES ($1, $2, $3, $4, 'host', $5, TRUE, TRUE, TRUE) RETURNING *`,
-      [meeting.id, opts.fullName.slice(0, 80), `host-${opts.userId}`, guestToken, opts.userId],
-    );
-    guest = mapGuest(rows[0]!);
-  }
-  const ticket = await issueToken(meeting, guest);
-  if (!ticket) return { ok: false, status: 503, error: "Kirish tokeni yaratilmadi" };
-  return { ok: true, guestToken, guest, meeting, ticket };
-}
-
 export async function joinAsGuest(opts: {
   code: string;
   name: string;
   phone: string;
+  /** Agar platformada login bo‘lsa — faqat shu link+forma orqali host huquqi beriladi */
+  userId?: number | null;
+  userRole?: string | null;
 }): Promise<
   | { ok: true; guestToken: string; guest: ExternalGuest; meeting: ExternalMeeting; ticket: { url: string; token: string; identity: string } }
   | { ok: false; status: number; error: string }
@@ -497,6 +441,10 @@ export async function joinAsGuest(opts: {
   if (name.length < 2) return { ok: false, status: 400, error: "Ismni to‘liq kiriting" };
   if (!phone) return { ok: false, status: 400, error: "Telefon raqamini to‘g‘ri kiriting" };
 
+  // Host/admin ham faqat link+forma orqali kiradi; login bo‘lsa moderator huquqi beriladi
+  const asHost =
+    (opts.userId != null && opts.userId === meeting.hostId) || hasFullPlatformAccess(opts.userRole);
+
   // Qayta kirish — shu telefon bilan
   const existing = await pool.query(
     `SELECT * FROM external_guests WHERE meeting_id = $1 AND phone = $2 AND banned = FALSE ORDER BY id DESC LIMIT 1`,
@@ -507,11 +455,40 @@ export async function joinAsGuest(opts: {
   if (existing.rows[0]) {
     guest = mapGuest(existing.rows[0]);
     guestToken = String(existing.rows[0].guest_token);
-    await pool.query(
-      `UPDATE external_guests SET display_name = $2, last_seen_at = NOW(), left_at = NULL WHERE id = $1`,
-      [guest.id, name],
+    if (asHost) {
+      await pool.query(
+        `UPDATE external_guests
+            SET display_name = $2, role = 'host', user_id = COALESCE($3, user_id),
+                can_speak = TRUE, can_video = TRUE, can_screen = TRUE,
+                last_seen_at = NOW(), left_at = NULL
+          WHERE id = $1`,
+        [guest.id, name, opts.userId ?? null],
+      );
+      guest = {
+        ...guest,
+        displayName: name,
+        role: "host",
+        userId: opts.userId ?? guest.userId,
+        canSpeak: true,
+        canVideo: true,
+        canScreen: true,
+      };
+    } else {
+      await pool.query(
+        `UPDATE external_guests SET display_name = $2, last_seen_at = NOW(), left_at = NULL WHERE id = $1`,
+        [guest.id, name],
+      );
+      guest.displayName = name;
+    }
+  } else if (asHost) {
+    guestToken = newGuestToken();
+    const { rows } = await pool.query(
+      `INSERT INTO external_guests
+         (meeting_id, display_name, phone, guest_token, role, user_id, can_speak, can_video, can_screen)
+       VALUES ($1, $2, $3, $4, 'host', $5, TRUE, TRUE, TRUE) RETURNING *`,
+      [meeting.id, name, phone, guestToken, opts.userId ?? null],
     );
-    guest.displayName = name;
+    guest = mapGuest(rows[0]!);
   } else {
     guestToken = newGuestToken();
     const { rows } = await pool.query(

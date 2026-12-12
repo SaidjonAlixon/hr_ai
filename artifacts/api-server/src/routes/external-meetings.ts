@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Response, type Request } from "express";
 import { pool } from "@workspace/db";
-import { requireAuth, type AuthRequest } from "../middlewares/auth";
+import { optionalAuth, requireAuth, type AuthRequest } from "../middlewares/auth";
 import { hasFullPlatformAccess } from "../lib/roles";
 import { liveKitConfig } from "../lib/conferences";
 import {
@@ -12,7 +12,6 @@ import {
   ensureExternalMeetingSchema,
   externalMeetingUrl,
   joinAsGuest,
-  joinAsHostUser,
   kickGuest,
   listExternalMeetings,
   listGuests,
@@ -128,54 +127,8 @@ router.get("/external-meetings/:code/info", async (req, res: Response): Promise<
   }
 });
 
-/** Admin/host: platformadan kirish */
-router.post("/external-meetings/:code/host-join", requireAuth, async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const code = String(req.params.code || "").toUpperCase();
-    const actor = await loadActor(req);
-    if (!actor || !EXT_CODE_RE.test(code)) {
-      res.status(400).json({ error: "Noto‘g‘ri so‘rov" });
-      return;
-    }
-    const result = await joinAsHostUser({
-      code,
-      userId: actor.id,
-      fullName: actor.fullName,
-      userRole: actor.role,
-    });
-    if (!result.ok) {
-      res.status(result.status).json({ error: result.error });
-      return;
-    }
-    res.json({
-      guestToken: result.guestToken,
-      guest: {
-        id: result.guest.id,
-        displayName: result.guest.displayName,
-        phone: result.guest.phone,
-        role: result.guest.role,
-        canSpeak: result.guest.canSpeak,
-        canVideo: result.guest.canVideo,
-        canScreen: result.guest.canScreen,
-        identity: result.guest.identity,
-      },
-      meeting: {
-        code: result.meeting.code,
-        title: result.meeting.title,
-        description: result.meeting.description,
-        status: result.meeting.status,
-        spotlight: result.meeting.spotlight,
-      },
-      ticket: result.ticket,
-    });
-  } catch (err) {
-    console.error("POST host-join", err);
-    res.status(503).json({ error: "Kirish amalga oshmadi" });
-  }
-});
-
-/** Public: ism+telefon bilan qo‘shilish */
-router.post("/external-meetings/:code/join", async (req, res: Response): Promise<void> => {
+/** Public: ism+telefon bilan qo‘shilish (login bo‘lsa ham forma majburiy; host huquqi shu yerda beriladi) */
+router.post("/external-meetings/:code/join", optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const code = String(req.params.code || "").toUpperCase();
     if (!EXT_CODE_RE.test(code)) {
@@ -183,7 +136,13 @@ router.post("/external-meetings/:code/join", async (req, res: Response): Promise
       return;
     }
     const body = (req.body || {}) as { name?: string; phone?: string };
-    const result = await joinAsGuest({ code, name: String(body.name || ""), phone: String(body.phone || "") });
+    const result = await joinAsGuest({
+      code,
+      name: String(body.name || ""),
+      phone: String(body.phone || ""),
+      userId: req.userId ?? null,
+      userRole: req.userRole ?? null,
+    });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
       return;

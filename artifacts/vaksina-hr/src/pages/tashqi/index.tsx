@@ -123,6 +123,7 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
           setPhase("ended");
           return;
         }
+        // Faqat shu linkdagi oldingi sessiya (ism+telefon bilan kirgan) — avtomatik admin kirish yo‘q
         const saved = localStorage.getItem(guestTokenKey(code));
         if (saved) {
           try {
@@ -137,16 +138,6 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
           } catch {
             localStorage.removeItem(guestTokenKey(code));
           }
-        }
-        // Platformadagi admin/host — avtomatik kirish
-        try {
-          const host = await externalApi.hostJoin(code);
-          if (cancelled) return;
-          localStorage.setItem(guestTokenKey(code), host.guestToken);
-          await enterRoom(host.ticket, host.guestToken, host.guest, host.meeting);
-          return;
-        } catch {
-          /* mehmon formasi */
         }
         setPhase("form");
       } catch (e) {
@@ -415,7 +406,8 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                 Qo‘shilish
               </Button>
               <p className="text-center text-[11px] leading-relaxed text-white/45">
-                Kirganda mikrofon va kamera o‘chiq bo‘ladi. Gapirish yoki video uchun ruxsat so‘rashingiz mumkin.
+                Kirish faqat shu havola orqali. Platformada ro‘yxatdan o‘tgan yoki o‘tmagan — hammasi ism va telefon
+                kiritadi. Mikrofon/kamera boshida o‘chiq; gapirish yoki video uchun ruxsat so‘raladi.
               </p>
             </div>
           </div>

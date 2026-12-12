@@ -104,16 +104,6 @@ export const externalApi = {
       method: "POST",
       body: JSON.stringify({ name, phone }),
     }),
-  hostJoin: (code: string) =>
-    api<{
-      guestToken: string;
-      guest: ExtGuest;
-      meeting: ExtMeeting;
-      ticket: ExtTicket;
-    }>(`/external-meetings/${code}/host-join`, {
-      method: "POST",
-      body: "{}",
-    }),
   rejoin: (code: string, guestToken: string) =>
     api<{
       guest: ExtGuest;

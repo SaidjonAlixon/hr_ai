@@ -45,8 +45,9 @@ export function ExternalMeetingTab() {
   const createMut = useMutation({
     mutationFn: () => externalApi.create(title.trim(), description.trim()),
     onSuccess: (res) => {
+      // Token saqlanmaydi — admin ham faqat link orqali ism+telefon bilan kiradi
       try {
-        localStorage.setItem(guestTokenKey(res.meeting.code), res.guestToken);
+        localStorage.removeItem(guestTokenKey(res.meeting.code));
       } catch {
         /* ignore */
       }
@@ -54,7 +55,10 @@ export function ExternalMeetingTab() {
       setTitle("");
       setDescription("");
       void qc.invalidateQueries({ queryKey: ["external-meetings"] });
-      toast({ title: "Tashqi suhbat yaratildi", description: "Havola nusxa olindi — istalgan odamga yuboring." });
+      toast({
+        title: "Tashqi suhbat yaratildi",
+        description: "Havolani yuboring. Kirish faqat shu link + ism/telefon orqali.",
+      });
       void copyText(res.link);
     },
     onError: (e) => toast({ title: "Yaratilmadi", description: (e as Error).message, variant: "destructive" }),
@@ -88,9 +92,9 @@ export function ExternalMeetingTab() {
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold tracking-tight">Tashqi jonli suhbat</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Platformaga ulanmagan odamlar ham link orqali qo‘shiladi. Ular ism va telefon kiritadi; mikrofon/kamera
-              boshida o‘chiq. Gapirish yoki video uchun ruxsat so‘raydi — siz tasdiqlaysiz. Asosiy ekranda faqat
-              ruxsat berilgan video yoki ulashilgan ekran ko‘rinadi.
+              Kirish faqat yaratilgan link orqali. Platformada ro‘yxatdan o‘tgan yoki o‘tmagan — hammasi (shu jumladan
+              admin) ism va telefon kiritib qo‘shiladi. Boshqa yo‘l bilan kirib bo‘lmaydi. Mikrofon/kamera boshida
+              o‘chiq; ruxsat so‘rovlarini siz tasdiqlaysiz. Asosiy ekranda faqat ruxsat berilgan video yoki ekran.
             </p>
           </div>
         </div>

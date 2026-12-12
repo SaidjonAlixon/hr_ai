@@ -71,7 +71,27 @@ function accountLabel(g: ExtGuest): string {
 function phoneLabel(g: ExtGuest): string {
   const p = (g.phone || "").trim();
   if (!p || p.startsWith("host-")) return "—";
+  if (/^998\d{9}$/.test(p)) {
+    return `+998 ${p.slice(3, 5)} ${p.slice(5, 8)} ${p.slice(8, 10)} ${p.slice(10, 12)}`;
+  }
   return p;
+}
+
+/** +998 XX XXX XX XX — faqat 9 ta qo‘shimcha raqam */
+function formatUzPhoneInput(raw: string): string {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (d.startsWith("998")) d = d.slice(3);
+  d = d.slice(0, 9);
+  let out = "+998";
+  if (d.length > 0) out += ` ${d.slice(0, 2)}`;
+  if (d.length > 2) out += ` ${d.slice(2, 5)}`;
+  if (d.length > 5) out += ` ${d.slice(5, 7)}`;
+  if (d.length > 7) out += ` ${d.slice(7, 9)}`;
+  return out;
+}
+
+function isValidUzPhone(raw: string): boolean {
+  return /^998\d{9}$/.test(String(raw || "").replace(/\D/g, ""));
 }
 
 function initials(name: string): string {
@@ -147,7 +167,7 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
     null,
   );
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+998");
   const [joining, setJoining] = useState(false);
 
   const [guestToken, setGuestToken] = useState<string | null>(null);
@@ -538,17 +558,26 @@ export default function TashqiMeetingPage({ params }: { params?: { code?: string
                 </label>
                 <Input
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="99890*******"
+                  onChange={(e) => setPhone(formatUzPhoneInput(e.target.value))}
+                  onFocus={() => {
+                    if (!phone || phone === "+") setPhone("+998");
+                  }}
+                  placeholder="+998 90 123 45 67"
                   className="h-12 rounded-xl border-white/15 bg-white/10 text-white placeholder:text-white/35"
-                  inputMode="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  maxLength={17}
                 />
+                <p className="mt-1.5 text-[11px] text-white/40">+998 XX XXX XX XX — to‘liq 9 ta raqam kiriting</p>
+                {phone.replace(/\D/g, "").length > 3 && !isValidUzPhone(phone) ? (
+                  <p className="mt-1 text-[11px] text-amber-300">Raqam to‘liq emas yoki noto‘g‘ri</p>
+                ) : null}
               </div>
               {error ? <p className="text-sm text-rose-300">{error}</p> : null}
               <Button
                 type="button"
                 className="h-12 w-full rounded-xl bg-sky-500 text-base font-semibold text-white hover:bg-sky-600"
-                disabled={joining || name.trim().length < 2 || phone.replace(/\D/g, "").length < 9}
+                disabled={joining || name.trim().length < 2 || !isValidUzPhone(phone)}
                 onClick={() => void handleJoin()}
               >
                 {joining ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}

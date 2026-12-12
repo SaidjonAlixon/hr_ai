@@ -189,9 +189,12 @@ function newGuestToken(): string {
   return randomBytes(24).toString("hex");
 }
 
+/** Faqat O‘zbekiston: 998 + 9 raqam (jami 12) */
 function normalizePhone(raw: string): string {
-  const digits = String(raw || "").replace(/\D/g, "");
-  if (digits.length < 9 || digits.length > 15) return "";
+  let digits = String(raw || "").replace(/\D/g, "");
+  if (digits.startsWith("8") && digits.length === 10) digits = `998${digits.slice(1)}`;
+  if (!digits.startsWith("998") && digits.length === 9) digits = `998${digits}`;
+  if (!/^998\d{9}$/.test(digits)) return "";
   return digits;
 }
 

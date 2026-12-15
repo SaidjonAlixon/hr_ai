@@ -242,16 +242,29 @@ function describeHolder(h: ActiveBranchInfo): string {
   return `«${h.branchName}» (${who}${coord})`;
 }
 
+function hasMudirPerson(mudir: PersonInput | null | undefined): boolean {
+  if (!mudir) return false;
+  return personName(mudir).length >= 3 && mudir.phone.trim().length > 0;
+}
+
 export async function createPharmacyBranch(input: {
   coordinatorEmployeeId: number;
   branchName: string;
   branchNo: number;
   coordinates: string;
-  mudir: PersonInput;
+  /** Bo‘sh qoldirilsa — filial vaqtincha mudirsiz ochiladi (keyin mudir qo‘shiladi). */
+  mudir?: PersonInput | null;
   staff: BranchStaffInput[];
   actorId: number;
 }): Promise<
-  | { ok: true; branchName: string; coordinatorName: string; employeeId: number; accounts: CreatedAccount[] }
+  | {
+      ok: true;
+      branchName: string;
+      coordinatorName: string;
+      employeeId: number;
+      accounts: CreatedAccount[];
+      noManager: boolean;
+    }
   | { ok: false; status: number; error: string }
 > {
   const branchName = input.branchName.trim();
@@ -272,9 +285,12 @@ export async function createPharmacyBranch(input: {
   if (!gps) {
     return { ok: false, status: 400, error: "Koordinatani Google Mapsdan nusxa qiling" };
   }
-  const mudirName = personName(input.mudir);
-  if (mudirName.length < 3 || !input.mudir.phone.trim()) {
-    return { ok: false, status: 400, error: "Zavedushi ismi, familiyasi va telefoni kerak" };
+  const withMudir = hasMudirPerson(input.mudir);
+  if (input.mudir && !withMudir) {
+    const mudirName = personName(input.mudir);
+    if (mudirName.length > 0 || input.mudir.phone.trim()) {
+      return { ok: false, status: 400, error: "Zavedushi ismi, familiyasi va telefoni to‘liq bo‘lsin yoki mudirsiz oching" };
+    }
   }
   for (const s of input.staff) {
     if (personName(s).length < 3 || !s.phone.trim()) {
@@ -302,20 +318,47 @@ export async function createPharmacyBranch(input: {
   const departmentId = await ensureFarmasevtDepartmentId();
   const location = withGpsSuffix(branchName, gps.lat, gps.lng);
   const accounts: CreatedAccount[] = [];
+  let branchEmployeeId: number;
 
-  const mudir = await insertPerson({
-    person: input.mudir,
-    role: "mudir",
-    orgRole: "manager",
-    position: "Filial mudiri",
-    reportsToId: coord.id,
-    location,
-    latitude: gps.lat,
-    longitude: gps.lng,
-    departmentId,
-    actorId: input.actorId,
-  });
-  accounts.push(mudir);
+  if (withMudir) {
+    const mudir = await insertPerson({
+      person: input.mudir!,
+      role: "mudir",
+      orgRole: "manager",
+      position: "Filial mudiri",
+      reportsToId: coord.id,
+      location,
+      latitude: gps.lat,
+      longitude: gps.lng,
+      departmentId,
+      actorId: input.actorId,
+    });
+    accounts.push(mudir);
+    branchEmployeeId = mudir.employeeId;
+  } else {
+    // Vaqtincha mudirsiz filial — tarmoqda «Mudir yo‘q» sifatida ko‘rinadi; farmasevt/stajyor shu id ga bog‘lanadi
+    const [slot] = await db
+      .insert(employeesTable)
+      .values({
+        fullName: branchName,
+        position: "Filial mudiri",
+        departmentId,
+        hiredAt: ymdInTashkent(new Date()),
+        orgRole: "manager",
+        reportsToId: coord.id,
+        location,
+        latitude: gps.lat,
+        longitude: gps.lng,
+        shiftType: "one",
+        shiftLabel: "1-smena",
+        userId: null,
+        employmentStatus: "no_manager",
+        createdById: input.actorId,
+      })
+      .returning({ id: employeesTable.id });
+    branchEmployeeId = slot!.id;
+  }
+
   // Faol egasi yo‘q — qolgan qatorlardagi shu raqam eski (o‘chirilgan/bo‘shatilgan filial) izi
   await db
     .update(employeesTable)
@@ -324,10 +367,10 @@ export async function createPharmacyBranch(input: {
       and(
         eq(employeesTable.orgRole, "manager"),
         eq(employeesTable.branchNo, branchNo),
-        ne(employeesTable.id, mudir.employeeId),
+        ne(employeesTable.id, branchEmployeeId),
       ),
     );
-  await db.update(employeesTable).set({ branchNo }).where(eq(employeesTable.id, mudir.employeeId));
+  await db.update(employeesTable).set({ branchNo }).where(eq(employeesTable.id, branchEmployeeId));
 
   for (const s of input.staff) {
     const role = s.role;
@@ -337,7 +380,7 @@ export async function createPharmacyBranch(input: {
         role,
         orgRole: role === "stajyor" ? "intern" : "pharmacist",
         position: role === "stajyor" ? "Stajyor" : "Farmasevt",
-        reportsToId: mudir.employeeId,
+        reportsToId: branchEmployeeId,
         location,
         latitude: gps.lat,
         longitude: gps.lng,
@@ -352,8 +395,9 @@ export async function createPharmacyBranch(input: {
     ok: true,
     branchName,
     coordinatorName: coord.fullName,
-    employeeId: mudir.employeeId,
+    employeeId: branchEmployeeId,
     accounts,
+    noManager: !withMudir,
   };
 }
 

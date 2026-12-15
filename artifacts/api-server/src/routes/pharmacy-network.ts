@@ -1025,7 +1025,7 @@ router.get("/pharmacy-network/branches/check", requireAuth, async (req: AuthRequ
   }
 });
 
-/** Admin / HR menejer: koordinatorga yangi filial + zavedushi + ixtiyoriy jamoa. */
+/** Admin / HR menejer: yangi filial. Mudir ixtiyoriy — bo‘sh qoldirilsa vaqtincha mudirsiz ochiladi. */
 router.post("/pharmacy-network/branches", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   if (!canManagePharmacyOps(req.userRole)) {
     res.status(403).json({ error: "Filial qo‘shish faqat admin va HR menejer uchun" });
@@ -1040,20 +1040,29 @@ router.post("/pharmacy-network/branches", requireAuth, async (req: AuthRequest, 
     branchName?: string;
     branchNo?: number;
     coordinates?: string;
-    mudir?: { firstName?: string; lastName?: string; phone?: string };
+    mudirLater?: boolean;
+    mudir?: { firstName?: string; lastName?: string; phone?: string } | null;
     staff?: Array<{ role?: string; firstName?: string; lastName?: string; phone?: string }>;
   };
   try {
+    const mudirFields = body.mudir
+      ? {
+          firstName: String(body.mudir.firstName || ""),
+          lastName: String(body.mudir.lastName || ""),
+          phone: String(body.mudir.phone || ""),
+        }
+      : null;
+    const mudirFilled =
+      !!mudirFields &&
+      (mudirFields.firstName.trim() || mudirFields.lastName.trim() || mudirFields.phone.trim());
+    // Explicit flag yoki mudir umuman yuborilmasa — vaqtincha mudirsiz filial
+    const mudirRaw = body.mudirLater === true || !mudirFilled ? null : mudirFields;
     const result = await createPharmacyBranch({
       coordinatorEmployeeId: Number(body.coordinatorEmployeeId),
       branchName: String(body.branchName || ""),
       branchNo: Number(body.branchNo),
       coordinates: String(body.coordinates || ""),
-      mudir: {
-        firstName: String(body.mudir?.firstName || ""),
-        lastName: String(body.mudir?.lastName || ""),
-        phone: String(body.mudir?.phone || ""),
-      },
+      mudir: mudirRaw,
       staff: (body.staff || []).map((s) => ({
         role: s.role === "stajyor" ? "stajyor" : "farmasevt",
         firstName: String(s.firstName || ""),

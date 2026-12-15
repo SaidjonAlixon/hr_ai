@@ -49,10 +49,16 @@ type Props = {
     branchName: string;
     branchNo: number;
     coordinates: string;
-    mudir: Person;
+    mudirLater?: boolean;
+    mudir?: Person | null;
     staff: Array<{ role: "farmasevt" | "stajyor"; firstName: string; lastName: string; phone: string }>;
   }) => void;
-  created: { branchName: string; coordinatorName: string; accounts: BranchAccount[] } | null;
+  created: {
+    branchName: string;
+    coordinatorName: string;
+    accounts: BranchAccount[];
+    noManager?: boolean;
+  } | null;
 };
 
 const emptyPerson = (): Person => ({ firstName: "", lastName: "", phone: "" });
@@ -174,6 +180,7 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
   const [branchNo, setBranchNo] = useState("");
   const [branchName, setBranchName] = useState("");
   const [coordinates, setCoordinates] = useState("");
+  const [mudirLater, setMudirLater] = useState(false);
   const [mudir, setMudir] = useState<Person>(emptyPerson);
   const [staff, setStaff] = useState<Extra[]>([]);
   const [error, setError] = useState("");
@@ -199,6 +206,7 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
     setBranchNo("");
     setBranchName("");
     setCoordinates("");
+    setMudirLater(false);
     setMudir(emptyPerson());
     setStaff([]);
     setError("");
@@ -229,13 +237,15 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
       setError(gpsError || "Koordinata noto‘g‘ri");
       return;
     }
-    if (!mudir.firstName.trim() || !mudir.lastName.trim()) {
-      setError("Zavedushi ismi va familiyasini kiriting");
-      return;
-    }
-    if (!isCompleteUzPhone(mudir.phone)) {
-      setError(`Zavedushi telefoni: ${UZ_PHONE_HINT}`);
-      return;
+    if (!mudirLater) {
+      if (!mudir.firstName.trim() || !mudir.lastName.trim()) {
+        setError("Zavedushi ismi va familiyasini kiriting — yoki «Mudirni keyinroq» ni belgilang");
+        return;
+      }
+      if (!isCompleteUzPhone(mudir.phone)) {
+        setError(`Zavedushi telefoni: ${UZ_PHONE_HINT}`);
+        return;
+      }
     }
     for (const row of staff) {
       if (!row.firstName.trim() || !row.lastName.trim()) {
@@ -253,11 +263,14 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
       branchName: branchName.trim(),
       branchNo: Number(branchNo.trim()),
       coordinates: coordinates.trim(),
-      mudir: {
-        firstName: mudir.firstName.trim(),
-        lastName: mudir.lastName.trim(),
-        phone: normalizeUzPhone(mudir.phone),
-      },
+      mudirLater: mudirLater || undefined,
+      mudir: mudirLater
+        ? null
+        : {
+            firstName: mudir.firstName.trim(),
+            lastName: mudir.lastName.trim(),
+            phone: normalizeUzPhone(mudir.phone),
+          },
       staff: staff.map((s) => ({
         role: s.role,
         firstName: s.firstName.trim(),
@@ -280,8 +293,10 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
           <DialogTitle>{created ? "Filial qo‘shildi" : "Filial qo‘shish"}</DialogTitle>
           <DialogDescription>
             {created
-              ? "Login va parolni saqlab oling. Filial xarita, davomat va botda ko‘rinadi."
-              : "Koordinatorni tanlang, filial nomi va koordinatasini yozing, zavedushi va kerak bo‘lsa jamoani qo‘shing."}
+              ? created.noManager
+                ? "Filial tarmoqda ochildi. Hozircha mudirsiz — farmasevt va stajyor ishlayveradi. Mudir topilganda kartadan «Mudir qo‘shish» bilan biriktirasiz."
+                : "Login va parolni saqlab oling. Filial xarita, davomat va botda ko‘rinadi."
+              : "Koordinator, raqam, nom va GPS majburiy. Mudir ixtiyoriy — topilmaguncha vaqtincha mudirsiz ochish mumkin; farmasevt/stajyor shu filialda ishlayveradi."}
           </DialogDescription>
         </DialogHeader>
 
@@ -290,7 +305,17 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
             <li className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-sm">
               <span className="font-semibold">{created.branchName}</span>
               <span className="text-muted-foreground"> · {created.coordinatorName}</span>
+              {created.noManager ? (
+                <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-300">
+                  Vaqtincha mudirsiz · tarmoqda «Mudir yo‘q» deb ko‘rinadi
+                </p>
+              ) : null}
             </li>
+            {created.accounts.length === 0 && created.noManager ? (
+              <li className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100">
+                Login hali yo‘q — mudir yoki xodim qo‘shilganda yaratiladi.
+              </li>
+            ) : null}
             {created.accounts.map((a) => (
               <li key={a.employeeId} className="rounded-xl border border-border px-3 py-2 text-sm">
                 <p className="font-semibold">
@@ -374,21 +399,66 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
                 value={coordinates}
                 onChange={(e) => setCoordinates(e.target.value)}
                 rows={2}
-                placeholder={'41.311081, 69.279737'}
+                placeholder={"41.311081, 69.279737"}
                 className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"
               />
               <p className="text-[11px] text-muted-foreground">
                 Google Maps dan nusxa. 41.311081, 69.279737 yoki 41°18'23.3"N 69°18'28.0"E
               </p>
             </div>
+
             <div className="space-y-2 rounded-xl border border-border p-3">
-              <p className="text-sm font-semibold">Zavedushi</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Input placeholder="Familiya" value={mudir.lastName} onChange={(e) => setMudir({ ...mudir, lastName: e.target.value })} />
-                <Input placeholder="Ism" value={mudir.firstName} onChange={(e) => setMudir({ ...mudir, firstName: e.target.value })} />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold">Zavedushi (mudir)</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Hozir yo‘q bo‘lsa — mudirsiz oching. Keyin kartadan qo‘shasiz.
+                  </p>
+                </div>
               </div>
-              <PhoneInput value={mudir.phone} onChange={(value) => setMudir({ ...mudir, phone: value })} />
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-amber-300/70 bg-amber-50/80 px-3 py-2.5 dark:border-amber-500/40 dark:bg-amber-950/30">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-amber-400"
+                  checked={mudirLater}
+                  onChange={(e) => {
+                    setMudirLater(e.target.checked);
+                    setError("");
+                    if (e.target.checked) setMudir(emptyPerson());
+                  }}
+                />
+                <span className="text-sm leading-snug">
+                  <span className="font-semibold text-amber-950 dark:text-amber-100">
+                    Mudirni keyinroq qo‘shaman
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-amber-900/80 dark:text-amber-200/80">
+                    Filial tarmoqda ko‘rinadi, farmasevt/stajyor ishlayveradi. Mudir topilganda biriktirasiz.
+                  </span>
+                </span>
+              </label>
+              {!mudirLater ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      placeholder="Familiya"
+                      value={mudir.lastName}
+                      onChange={(e) => setMudir({ ...mudir, lastName: e.target.value })}
+                    />
+                    <Input
+                      placeholder="Ism"
+                      value={mudir.firstName}
+                      onChange={(e) => setMudir({ ...mudir, firstName: e.target.value })}
+                    />
+                  </div>
+                  <PhoneInput value={mudir.phone} onChange={(value) => setMudir({ ...mudir, phone: value })} />
+                </>
+              ) : (
+                <p className="rounded-lg border border-dashed border-amber-300/80 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-500/40 dark:text-amber-200">
+                  Hozir zavedushi kiritilmaydi. Filial «Mudir yo‘q» holatida saqlanadi.
+                </p>
+              )}
             </div>
+
             {staff.map((row) => (
               <div key={row.key} className="space-y-2 rounded-xl border border-border p-3">
                 <div className="flex items-center justify-between gap-2">
@@ -469,7 +539,7 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
           ) : (
             <Button type="button" onClick={submit} disabled={pending || noTaken}>
               {pending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-              Saqlash
+              {mudirLater ? "Mudirsiz ochish" : "Saqlash"}
             </Button>
           )}
         </DialogFooter>

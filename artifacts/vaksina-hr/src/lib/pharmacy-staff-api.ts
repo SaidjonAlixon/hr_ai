@@ -365,7 +365,9 @@ export function useCreatePharmacyBranch() {
       branchName: string;
       branchNo: number;
       coordinates: string;
-      mudir: { firstName: string; lastName: string; phone: string };
+      /** true — filial vaqtincha mudirsiz ochiladi; mudir keyin qo‘shiladi */
+      mudirLater?: boolean;
+      mudir?: { firstName: string; lastName: string; phone: string } | null;
       staff: Array<{ role: "farmasevt" | "stajyor"; firstName: string; lastName: string; phone: string }>;
     }) =>
       apiFetch<{
@@ -374,6 +376,7 @@ export function useCreatePharmacyBranch() {
         coordinatorName: string;
         employeeId: number;
         accounts: BranchAccount[];
+        noManager?: boolean;
       }>("/pharmacy-network/branches", {
         method: "POST",
         body: JSON.stringify(data),

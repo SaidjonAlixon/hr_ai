@@ -301,6 +301,7 @@ export default function PharmacyNetworkPage() {
     branchName: string;
     coordinatorName: string;
     accounts: BranchAccount[];
+    noManager?: boolean;
   } | null>(null);
   const [removeBranchTarget, setRemoveBranchTarget] = useState<{ id: number; name: string } | null>(null);
   const changeOrgRole = useChangePharmacyOrgRole();
@@ -2988,9 +2989,15 @@ const openEditor = (person: Employee, e?: React.MouseEvent) => {
                 branchName: data.branchName,
                 coordinatorName: data.coordinatorName,
                 accounts: data.accounts,
+                noManager: data.noManager,
               });
               void refetch();
-              toast({ title: "Filial qo‘shildi", description: data.branchName });
+              toast({
+                title: data.noManager ? "Mudirsiz filial ochildi" : "Filial qo‘shildi",
+                description: data.noManager
+                  ? `${data.branchName} — tarmoqda ko‘rinadi; mudirni keyin qo‘shasiz`
+                  : data.branchName,
+              });
             },
             onError: (err: Error) => {
               toast({ title: "Qo‘shilmadi", description: err.message, variant: "destructive" });

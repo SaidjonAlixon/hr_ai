@@ -90,10 +90,16 @@ export function isHrManager(role?: string | null): boolean {
   return isHrRole(role) || hasFullPlatformAccess(role);
 }
 
-/** Filial, mudir, farmasevt qo‘shish va o‘chirish — admin, direktor va HR menejer. */
+/** Filial, mudir, farmasevt qo‘shish va o‘chirish — admin, direktor va HR (mudirsiz filial ham). */
 export function canManagePharmacyOps(role?: string | null): boolean {
   const r = (role ?? "").trim().toLowerCase();
-  return hasFullPlatformAccess(r) || r === "hr_menejer";
+  return (
+    hasFullPlatformAccess(r) ||
+    r === "hr_menejer" ||
+    r === "hr_direktor" ||
+    r === "hr" ||
+    r === "hr_kadr_rahbar"
+  );
 }
 
 /** Sozlamalar: foydalanuvchilar, Face ID, kirish materiallari */

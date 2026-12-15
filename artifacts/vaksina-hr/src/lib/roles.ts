@@ -232,7 +232,13 @@ export function isHrManager(role?: string | null): boolean {
 /** Filial, mudir, farmasevt qo‘shish va o‘chirish — admin, direktor va HR menejer. */
 export function canManagePharmacyOps(role?: string | null): boolean {
   const r = normalizeUserRole(role);
-  return hasFullPlatformAccess(r) || r === "hr_menejer";
+  return (
+    hasFullPlatformAccess(r) ||
+    r === "hr_menejer" ||
+    r === "hr_direktor" ||
+    r === "hr" ||
+    r === "hr_kadr_rahbar"
+  );
 }
 
 /** Sozlamalar: foydalanuvchilar, Face ID, kirish materiallari */

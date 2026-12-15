@@ -18,6 +18,7 @@ import { hasFullPlatformAccess } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import {
   finishCoordinatorVisit,
+  useAuditBranches,
   useMyOfficeStays,
   type CoordinatorVisitSession,
 } from "@/lib/branch-audits-api";
@@ -82,10 +83,15 @@ export default function DavomatOfisdaPage() {
   const from = daysAgoYmd(30);
   const to = todayYmd();
   const isCoord = user?.role === "koordinator" || hasFullPlatformAccess(user?.role);
+  const isFieldCoord = user?.role === "koordinator";
+  const { data: ownBranches = [] } = useAuditBranches({
+    enabled: isFieldCoord,
+  });
+  const hasOwnBranches = isFieldCoord && ownBranches.length > 0;
   const { data, isLoading, refetch, isFetching } = useMyOfficeStays({
     from,
     to,
-    enabled: isCoord,
+    enabled: isCoord && !hasOwnBranches,
   });
 
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -165,6 +171,28 @@ export default function DavomatOfisdaPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           Asosiy ofisda qolish — koordinator davomati va Keldim/Ketdim bilan bog‘liq.
         </p>
+      </div>
+    );
+  }
+
+  if (hasOwnBranches) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-amber-300/70 bg-amber-50 p-8 text-center shadow-sm dark:border-amber-500/40 dark:bg-amber-950/40">
+        <MapPin className="mx-auto h-10 w-10 text-amber-700 dark:text-amber-300" />
+        <h2 className="mt-3 text-lg font-semibold text-amber-950 dark:text-amber-100">
+          Siz Asosiy ofisda emas — o‘z filiallaringizdasiz
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed text-amber-900/90 dark:text-amber-200/90">
+          Tarmog‘ingizda {ownBranches.length} ta filial bor. Davomat va cheklist faqat o‘z
+          filiallaringizning yashil hududida. Asosiy ofis bu yerda ishlamaydi.
+        </p>
+        <Button
+          type="button"
+          className="mt-4"
+          onClick={() => setLocation("/checklist")}
+        >
+          Cheklistga o‘tish
+        </Button>
       </div>
     );
   }

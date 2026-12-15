@@ -2728,6 +2728,23 @@ async function resolveDavomatPoint(emp: WorkplaceEmp, userRole: string): Promise
     };
   }
 
+  // Koordinator: o‘z tarmog‘ida filial bor bo‘lsa — Asosiy ofis emas, birinchi filial GPS
+  if (userRole === "koordinator" || emp.orgRole === "coordinator") {
+    const own = await loadCoordinatorOwnBranchCoords(emp.id);
+    if (own.length) {
+      const pick = own[0]!;
+      return {
+        ok: true,
+        point: {
+          latitude: pick.lat,
+          longitude: pick.lng,
+          label: pick.label,
+          kind: "branch",
+        },
+      };
+    }
+  }
+
   // Dorixona rollari yoki filial biriktirilgan xodim (masalan regional menejer)
   // → Asosiy ofis emas, biriktirilgan filial GPS
   const pharmacyStaff = usesBranchDavomat(userRole, emp.orgRole);
@@ -3203,7 +3220,8 @@ async function loadCoordinatorOwnBranchCoords(
 }
 
 /**
- * Koordinator: asosiy ofis YOKI faqat o‘z filiallari zonasidan davomat.
+ * Koordinator: o‘z filiallari zonasidan davomat.
+ * Tarmoqda filial bo‘lsa Asosiy ofis ishlatilmaydi (Andijon/Termiz va boshqa maydon koordinatorlari).
  * preferredBranchId — cheklist oqimi (o‘z filialida bo‘lishi shart).
  */
 async function resolveCoordinatorGeoGate(opts: {
@@ -3225,6 +3243,8 @@ async function resolveCoordinatorGeoGate(opts: {
 
   const own = await loadCoordinatorOwnBranchCoords(emp.id);
   const ownIds = new Set(own.map((b) => b.branchId));
+  /** Filiali bor maydon koordinator — faqat o‘z filiallari, Asosiy ofis emas */
+  const fieldOnly = own.length > 0;
 
   const tryBranch = (
     branchId: number,
@@ -3254,6 +3274,7 @@ async function resolveCoordinatorGeoGate(opts: {
   };
 
   const tryOffice = (): GeoGateOk | null => {
+    if (fieldOnly) return null;
     const distanceMeters = haversineMeters(
       latitude,
       longitude,
@@ -3290,8 +3311,9 @@ async function resolveCoordinatorGeoGate(opts: {
         ok: false,
         status: 403,
         body: {
-          error:
-            "Bu filial sizning tarmog‘ingizga kirmaydi. Faqat o‘z filiallaringizda yoki asosiy ofisda davomat qila olasiz.",
+          error: fieldOnly
+            ? "Bu filial sizning tarmog‘ingizga kirmaydi. Faqat o‘z filiallaringizda davomat/cheklist qila olasiz."
+            : "Bu filial sizning tarmog‘ingizga kirmaydi. Faqat o‘z filiallaringizda yoki asosiy ofisda davomat qila olasiz.",
           code: "not_own_branch",
           fullName: emp.fullName,
         },
@@ -3358,23 +3380,25 @@ async function resolveCoordinatorGeoGate(opts: {
       const hit = tryBranch(best.branchId, best.lat, best.lng, best.label);
       if (hit) return hit;
     }
-    return (
-      tryOffice() || {
-        ok: true,
-        distanceMeters: 0,
-        effectiveRadius: officeR,
-        point: {
-          latitude: DAVOMAT_SITE_LAT,
-          longitude: DAVOMAT_SITE_LNG,
-          label: `Asosiy ofis · ${DAVOMAT_SITE_LABEL}`,
-          kind: "office",
-        },
-        resolvedBranchId: null,
-        resolvedBranchLabel: COORD_OFFICE_LABEL,
-        activeShiftKey: null,
-        daySlots: [],
-      }
-    );
+    if (!fieldOnly) {
+      return (
+        tryOffice() || {
+          ok: true,
+          distanceMeters: 0,
+          effectiveRadius: officeR,
+          point: {
+            latitude: DAVOMAT_SITE_LAT,
+            longitude: DAVOMAT_SITE_LNG,
+            label: `Asosiy ofis · ${DAVOMAT_SITE_LABEL}`,
+            kind: "office",
+          },
+          resolvedBranchId: null,
+          resolvedBranchLabel: COORD_OFFICE_LABEL,
+          activeShiftKey: null,
+          daySlots: [],
+        }
+      );
+    }
   }
 
   const officeDist = haversineMeters(latitude, longitude, DAVOMAT_SITE_LAT, DAVOMAT_SITE_LNG);
@@ -3385,12 +3409,16 @@ async function resolveCoordinatorGeoGate(opts: {
     status: 403,
     body: {
       error: best
-        ? `Koordinator davomati: asosiy ofis (${remainOffice} m) yoki o‘z filialingiz «${best.label}» (${remainBranch} m) hududiga kiring.`
-        : `Hududdan tashqaridasiz (asosiy ofis): ${officeDist} m. Ruxsat ${officeR} m. O‘z filiallaringiz GPS kiritilmagan.`,
+        ? fieldOnly
+          ? `O‘z filialingiz «${best.label}» yashil hududiga kiring (yana ${remainBranch} m). Asosiy ofisda emas — faqat o‘z filiallaringizda.`
+          : `Koordinator davomati: asosiy ofis (${remainOffice} m) yoki o‘z filialingiz «${best.label}» (${remainBranch} m) hududiga kiring.`
+        : fieldOnly
+          ? "O‘z filiallaringiz GPS bo‘yicha topilmadi yoki hududdan tashqaridasiz. Filial yashil zonasiga kiring."
+          : `Hududdan tashqaridasiz (asosiy ofis): ${officeDist} m. Ruxsat ${officeR} m. O‘z filiallaringiz GPS kiritilmagan.`,
       code: "outside_geofence",
-      distanceMeters: best && best.d < officeDist ? best.d : officeDist,
-      remainMeters: best && best.d < officeDist ? remainBranch : remainOffice,
-      allowedMeters: best && best.d < officeDist ? branchR : officeR,
+      distanceMeters: best ? best.d : officeDist,
+      remainMeters: best ? remainBranch : remainOffice,
+      allowedMeters: best ? branchR : officeR,
       workplace: best
         ? {
             location: best.label,

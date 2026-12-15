@@ -1712,7 +1712,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       orgNav,
       { name: 'Davomat hisobot', path: '/davomat', icon: ClipboardCheck },
       davomatFaceNav,
-      davomatOfisdaNav,
+      // Maydon koordinatorlari — faqat o‘z filiallari (Asosiy ofis emas)
       davomatQrNav,
       { name: 'Arizalar', path: '/requests', icon: FileText },
       { name: "Aptekalar tarmog'i", path: '/pharmacy-network', icon: Store },

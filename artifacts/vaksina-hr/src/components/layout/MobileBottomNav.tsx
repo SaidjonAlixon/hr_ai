@@ -28,7 +28,7 @@ const ROLE_MOBILE_PATHS: Record<string, string[]> = {
   recruiter: ['/dashboard', '/resepsion', '/vazifalar', '/employees', '/davomat-face'],
   trainer: ['/dashboard', '/vazifalar', '/admin/atestatsiya', '/davomat-face', '/internships'],
   mudir: ['/dashboard', '/vazifalar', '/atestatsiya', '/davomat-face', '/xodim-kerak'],
-  koordinator: ['/dashboard', '/vazifalar', '/davomat/ofisda', '/davomat-face', '/checklist'],
+  koordinator: ['/dashboard', '/vazifalar', '/checklist', '/davomat-face', '/reyting'],
   farmasevt: ['/dashboard', '/vazifalar', '/atestatsiya', '/davomat-face', '/ehtiyoj'],
   stajyor: ['/kirish', '/atestatsiya', '/javob-olish', '/davomat-face', '/reyting'],
   moliya: ['/dashboard', '/vazifalar', '/oylik', '/davomat'],

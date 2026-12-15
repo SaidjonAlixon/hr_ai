@@ -225,10 +225,11 @@ export function scoreFromCategories(categories: AuditCategory[]) {
   return { total, yes, no, answered, scorePercent };
 }
 
-export function useAuditBranches() {
+export function useAuditBranches(opts?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["branch-audits", "branches"],
     queryFn: () => apiFetch<AuditBranchOption[]>("/branch-audits/branches"),
+    enabled: opts?.enabled !== false,
   });
 }
 

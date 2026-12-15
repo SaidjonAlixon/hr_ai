@@ -497,6 +497,7 @@ export async function startCoordinatorVisit(payload: {
   branchId: number;
   latitude?: number | null;
   longitude?: number | null;
+  accuracy?: number | null;
 }) {
   return apiFetch<{
     ok: boolean;

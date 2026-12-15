@@ -992,7 +992,7 @@ export async function assertChecklistAllowedForCoordinator(opts: {
       status: 403,
       code: "need_checkin",
       error:
-        "Avval shu filialda Face ID orqali «Keldim» qiling. Keyin cheklist ochiladi. Tugagach «Ketdim» qiling.",
+        "Avval shu filialning yashil hududida «Keldim» qiling. Keyin cheklist ochiladi. Tugagach «Ketdim» qiling.",
     };
   }
   if (open.branchId !== opts.branchId) {

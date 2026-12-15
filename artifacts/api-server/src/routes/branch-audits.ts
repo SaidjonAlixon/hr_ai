@@ -1238,7 +1238,7 @@ router.get("/branch-audits/my-visit", requireAuth, async (req: AuthRequest, res)
         ? isOffice
           ? `Asosiy ofisda ochiq «Keldim». Vaqtni kuzating — ketganda «Ketdim» qiling («Asosiy ofisda qolish»).`
           : `Ochiq tashrif: «${open.branchLabel || "Filial"}». Cheklistni shu yerda yakunlang, keyin «Ketdim» qiling.`
-        : "Hozir ochiq tashrif yo‘q. Filialda yoki asosiy ofisda Face ID bilan «Keldim» qiling.",
+        : "Hozir ochiq tashrif yo‘q. Filialda yashil hududda «Keldim» qiling (yoki asosiy ofisda ofis tashrifi).",
     });
   } catch (err) {
     console.error("GET /branch-audits/my-visit error:", err);
@@ -1301,7 +1301,7 @@ router.get("/branch-audits/my-office-stays", requireAuth, async (req: AuthReques
 });
 
 /**
- * Filial tashrifini ochish — FAQAT yashil zona (70 m). Face ID checklist sahifasidan.
+ * Filial tashrifini ochish — FAQAT yashil zona GPS. Cheklist sahifasidan Face ID shart emas.
  */
 router.post("/branch-audits/my-visit/start", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   if (!req.userId) {
@@ -1931,7 +1931,7 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
       if (!attached) {
         res.status(409).json({
           error:
-            "Cheklist yangilandi, lekin ochiq tashrifga ulanmadi. «Saqlash»ni yana bosing yoki avval Face ID «Keldim» qiling.",
+            "Cheklist yangilandi, lekin ochiq tashrifga ulanmadi. «Saqlash»ni yana bosing yoki avval yashil hududda «Keldim» qiling.",
           code: "attach_failed",
           auditId: sameDayAudit.id,
         });
@@ -1988,7 +1988,7 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
   if (!isAdmin && visitsThisMonth.length >= 4 && !openNeedsChecklist) {
     res.status(400).json({
       error:
-        "Bu oyda ushbu filialga 4 ta tashrif allaqachon saqlangan. Qo‘shimcha uchun avval Face ID bilan «Keldim» qiling — keyin qo‘shimcha tashrif ochiladi.",
+        "Bu oyda ushbu filialga 4 ta tashrif allaqachon saqlangan. Qo‘shimcha uchun avval yashil hududda «Keldim» qiling — keyin qo‘shimcha tashrif ochiladi.",
       code: "month_visit_limit",
       visitCount: visitsThisMonth.length,
       maxVisits: 4,
@@ -2014,7 +2014,7 @@ router.post("/branch-audits", requireAuth, async (req: AuthRequest, res): Promis
   const branchLat = manager.latitude ?? fromLoc?.lat ?? null;
   const branchLng = manager.longitude ?? fromLoc?.lng ?? null;
 
-  // Koordinator: ochiq «Keldim» allaqachon GPS + Face ID ni tasdiqlagan.
+  // Koordinator: ochiq «Keldim» allaqachon yashil zona GPS ni tasdiqlagan.
   // Bino ichida GPS uzilsa yoki sakrasa ham saqlash bloklanmaydi — Keldim koordinatasi zaxira bo‘ladi.
   if (req.userRole === "koordinator") {
     const liveValid = !Number.isNaN(checkLat) && !Number.isNaN(checkLng);

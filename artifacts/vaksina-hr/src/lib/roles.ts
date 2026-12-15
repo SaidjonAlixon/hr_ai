@@ -708,10 +708,10 @@ export function isPharmacyBranchRole(role?: string | null): boolean {
   return role === "mudir" || role === "farmasevt" || role === "stajyor";
 }
 
-/** Qurilma xavfsizligi + Face ID majburiy (dorixona xodimlari) */
+/** Qurilma xavfsizligi + Face ID majburiy (dorixona xodimlari). Koordinator cheklist uchun Face majburiy emas. */
 export function isPharmacyDeviceStaff(role?: string | null): boolean {
   const r = normalizeUserRole(role);
-  return r === "mudir" || r === "farmasevt" || r === "stajyor" || r === "koordinator";
+  return r === "mudir" || r === "farmasevt" || r === "stajyor";
 }
 
 /**

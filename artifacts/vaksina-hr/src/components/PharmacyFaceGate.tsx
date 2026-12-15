@@ -20,7 +20,8 @@ export function PharmacyFaceGate() {
       path === "/login" ||
       path === "/tg" ||
       path.startsWith("/davomat-face") ||
-      path.startsWith("/davomat/face")
+      path.startsWith("/davomat/face") ||
+      path.startsWith("/checklist")
     ) {
       return;
     }

@@ -164,6 +164,8 @@ async function redirectAfterLogin(
     } catch {
       clean = "/davomat-face?enroll=1&tg=1";
     }
+  } else if (user.role === "koordinator") {
+    clean = "/checklist";
   } else if (user.role === "stajyor") {
     clean = "/kirish";
   } else if (isReviziyaRole(user.role)) {

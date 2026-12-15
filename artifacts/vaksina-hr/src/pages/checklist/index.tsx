@@ -19,9 +19,9 @@ import {
   Search,
   ChevronDown,
   Clock3,
-  ScanFace,
   ShieldCheck,
   Building2,
+  LogIn,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +55,7 @@ import {
   useDeleteBranchAudit,
   useMyCoordinatorVisit,
   finishCoordinatorVisit,
+  startCoordinatorVisit,
   confirmCoordinatorPresence,
   requestPresenceUnlock,
   AUDIT_GEOFENCE_METERS,
@@ -65,9 +66,6 @@ import {
   type BranchAudit,
   type AuditBranchOption,
 } from "@/lib/branch-audits-api";
-import { facePunchDavomat } from "@/lib/davomat-api";
-import { FaceScanDialog } from "@/components/FaceScanDialog";
-import { isFaceIdSupported, preloadFaceModels } from "@/lib/face-id";
 import { useQueryClient } from "@tanstack/react-query";
 import { FinishVisitDialog } from "./finish-visit-dialog";
 import {
@@ -335,12 +333,6 @@ export default function ChecklistPage() {
       Number(openVisit?.branchId) === 0);
   const qc = useQueryClient();
   const [keldimBusy, setKeldimBusy] = useState(false);
-  const keldimBusyRef = useRef(false);
-  keldimBusyRef.current = keldimBusy;
-  const [faceOpen, setFaceOpen] = useState(false);
-  const onFaceOpenChange = useCallback((o: boolean) => {
-    if (!keldimBusyRef.current) setFaceOpen(o);
-  }, []);
   const [presenceBusy, setPresenceBusy] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const checklistFormRef = useRef<HTMLDivElement>(null);
@@ -484,6 +476,7 @@ export default function ChecklistPage() {
         (!isCoord &&
           (hasFullPlatformAccess(user?.role) || (Boolean(selectedBranch) && withinGeofence))));
 
+  /** Cheklist Keldim — faqat yashil zona GPS (Face ID shart emas). */
   const goKeldim = async () => {
     if (!managerId) return;
     if (officeOpen) {
@@ -499,30 +492,10 @@ export default function ChecklistPage() {
     if (!withinGeofence || !gps) {
       toast({
         title: "Yashil hudud kerak",
-        description: `Filialga ${effectiveGeofenceMeters} m ichida kiring, keyin Face ID bilan Keldim qiling.`,
+        description: `Filialga ${effectiveGeofenceMeters} m ichida kiring, GPS yoqing, keyin «Keldim» bosing.`,
         variant: "destructive",
       });
       return;
-    }
-    if (!isFaceIdSupported()) {
-      toast({
-        title: "Face ID qo‘llab-quvvatlanmaydi",
-        description: "Kamerasi bor brauzer/telefonda oching",
-        variant: "destructive",
-      });
-      return;
-    }
-    preloadFaceModels();
-    setFaceOpen(true);
-  };
-
-  const onKeldimFaceCaptured = async (
-    descriptor: number[] | number[][],
-    snapshot?: string,
-    liveness?: { blinked?: boolean; poses?: string[]; motion?: number; score?: number },
-  ) => {
-    if (!managerId) {
-      throw new Error("GPS va filial kerak");
     }
     setKeldimBusy(true);
     try {
@@ -531,11 +504,15 @@ export default function ChecklistPage() {
           reject(new Error("GPS yo‘q"));
           return;
         }
-        navigator.geolocation.getCurrentPosition(resolve, () => reject(new Error("GPS o‘chiq. Yashil hududda joylashuvni yoqing.")), {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 10_000,
-        });
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          () => reject(new Error("GPS o‘chiq. Yashil hududda joylashuvni yoqing.")),
+          {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 10_000,
+          },
+        );
       });
       const age = Date.now() - live.timestamp;
       if (!Number.isFinite(live.timestamp) || age > 20_000) {
@@ -551,40 +528,34 @@ export default function ChecklistPage() {
       if (
         selectedBranch?.latitude != null &&
         selectedBranch.longitude != null &&
-        (haversineMeters(lat, lng, selectedBranch.latitude, selectedBranch.longitude) ?? 1e9) > liveLimit
+        (haversineMeters(lat, lng, selectedBranch.latitude, selectedBranch.longitude) ?? 1e9) >
+          liveLimit
       ) {
         throw new Error(`Yashil hududdan tashqaridasiz — ${liveLimit} m ichiga kiring`);
       }
-      const list = (Array.isArray(descriptor[0]) ? descriptor : [descriptor]) as number[][];
-      const vec = list[0]!;
-      const result = await facePunchDavomat({
-        descriptor: vec,
+      const result = await startCoordinatorVisit({
+        branchId: Number(managerId),
         latitude: lat,
         longitude: lng,
-        accuracy: live.coords.accuracy ?? undefined,
-        gpsCapturedAt: live.timestamp,
-        action: "in",
-        branchId: Number(managerId),
-        snapshot,
-        liveness,
+        accuracy: live.coords.accuracy ?? null,
       });
-      setFaceOpen(false);
       await refetchMyVisit();
       void qc.invalidateQueries({ queryKey: ["branch-audits", "my-visit"] });
       toast({
-        title: result.attendanceAlreadyMarked ? "Tashrif ochiq" : "Keldim — Face ID tasdiqlandi",
+        title: "Keldim — tashrif ochildi",
         description:
-          result.checklistHint ||
           result.message ||
           "Endi cheklistni to‘ldiring. Har 1 soatda hududni tasdiqlang yoki ish tugasa Ketdim qiling.",
       });
-      // Cheklist formasiga o‘tish
       window.setTimeout(() => {
         checklistFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 200);
     } catch (err) {
-      // Face ID muvaffaqiyatsiz — faqat GPS bilan ochishga urinma (talab: Face majburiy)
-      throw err;
+      toast({
+        title: "Keldim ochilmadi",
+        description: (err as Error)?.message || "Yashil hududda qayta urinib ko‘ring",
+        variant: "destructive",
+      });
     } finally {
       setKeldimBusy(false);
     }
@@ -854,7 +825,7 @@ export default function ChecklistPage() {
         description:
           (elapsedLabel ? `Tashrif: ${elapsedLabel}. ` : "") +
           (result.message ||
-            "Tashrif yakunlandi. Keyingi filialni tanlab Face ID bilan «Keldim» qilishingiz mumkin."),
+            "Tashrif yakunlandi. Keyingi filialni tanlab yashil hududda «Keldim» qilishingiz mumkin."),
       });
     } catch (err) {
       toast({
@@ -924,7 +895,7 @@ export default function ChecklistPage() {
       toast({
         title: t("checklist.visitFull"),
         description:
-          "Qo‘shimcha tashrif uchun avval Face ID bilan «Keldim» qiling — keyin cheklist ochiladi.",
+          "Qo‘shimcha tashrif uchun avval yashil hududda «Keldim» qiling — keyin cheklist ochiladi.",
         variant: "destructive",
       });
       return;
@@ -1239,14 +1210,14 @@ export default function ChecklistPage() {
                         ? openVisit.checklistAt
                           ? "Cheklist saqlandi — endi Ketdim (yashil hudud)"
                           : "Ochiq tashrif — cheklist yoki Ketdim"
-                        : "Filial tanlandi — Face ID bilan Keldim"}
+                        : "Filial tanlandi — yashil hududda Keldim"}
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                       {openVisit && String(openVisit.branchId) === managerId
                         ? openVisit.checklistAt
                           ? `«${openVisit.branchLabel || selectedBranch?.location || "Filial"}». Ketdim qilmasangiz boshqa filialga o‘ta olmaysiz. Faqat yashil hududda (${AUDIT_GEOFENCE_METERS} m).`
                           : `«${openVisit.branchLabel || selectedBranch?.location || "Filial"}». Cheklistni saqlashingiz mumkin. Yoki izoh yozib «Ketdim» qiling — keyin boshqa filialga o‘tasiz. Har 1 soatda hududni tasdiqlang.`
-                        : `«${selectedBranch?.location || selectedBranch?.managerName || "Filial"}». Yashil hududda Face ID (old kamera) bilan Keldim qiling — keyin cheklist ochiladi.`}
+                        : `«${selectedBranch?.location || selectedBranch?.managerName || "Filial"}». Yashil hududda «Keldim» bosing — keyin cheklist ochiladi (Face ID shart emas).`}
                     </p>
                     {openVisit && String(openVisit.branchId) === managerId ? (
                       <p className="mt-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
@@ -1298,8 +1269,8 @@ export default function ChecklistPage() {
                       disabled={keldimBusy || !withinGeofence}
                       onClick={() => void goKeldim()}
                     >
-                      <ScanFace className="h-4 w-4" />
-                      {keldimBusy ? "Tekshirilmoqda…" : "Face ID · Keldim"}
+                      <LogIn className="h-4 w-4" />
+                      {keldimBusy ? "Ochilmoqda…" : "Keldim"}
                     </Button>
                   )}
                 </div>
@@ -1599,11 +1570,11 @@ export default function ChecklistPage() {
           {!canFillChecklist && (
             <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
               {monthFull && !openNeedsChecklist
-                ? `${t("checklist.visitFull")} Qo‘shimcha uchun Face ID «Keldim» qiling.`
+                ? `${t("checklist.visitFull")} Qo‘shimcha uchun yashil hududda «Keldim» qiling.`
                 : !selectedBranch
                   ? t("checklist.gatePick")
                   : isCoord && (!openVisit || String(openVisit.branchId) !== managerId)
-                    ? "Avval shu filialda Face ID bilan «Keldim» qiling — keyin cheklist ochiladi."
+                    ? "Avval shu filialning yashil hududida «Keldim» qiling — keyin cheklist ochiladi."
                     : !branchHasCoords
                       ? t("checklist.gateNoGps")
                       : gpsError
@@ -1950,14 +1921,6 @@ export default function ChecklistPage() {
         onFinish={handleFinishVisit}
       />
 
-      <FaceScanDialog
-        open={faceOpen}
-        onOpenChange={onFaceOpenChange}
-        mode="login"
-        title="Keldim — Face ID"
-        description="Yuzingizni tasdiqlang. QR ishlamaydi. Tasdiqlangach cheklist ochiladi."
-        onCaptured={onKeldimFaceCaptured}
-      />
     </div>
   );
 }

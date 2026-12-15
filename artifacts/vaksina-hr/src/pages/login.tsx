@@ -175,6 +175,10 @@ export default function Login() {
       setLocation('/kirish');
       return;
     }
+    if (user.role === 'koordinator') {
+      setLocation('/checklist');
+      return;
+    }
     if (user.role === 'resepsion') {
       setLocation('/resepsion');
       return;

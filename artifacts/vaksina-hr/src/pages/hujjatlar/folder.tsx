@@ -478,7 +478,10 @@ export default function HujjatlarFolderPage() {
       ) : null}
 
       {caps?.canUpload ? (
-        <div
+        <button
+          type="button"
+          disabled={uploadM.isPending}
+          onClick={() => inputRef.current?.click()}
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -490,22 +493,47 @@ export default function HujjatlarFolderPage() {
             onPickFiles(e.dataTransfer.files);
           }}
           className={cn(
-            "rounded-3xl border border-dashed px-4 py-8 text-center transition",
+            "flex w-full flex-col items-stretch gap-4 rounded-[28px] border-2 border-dashed px-5 py-5 text-left transition sm:flex-row sm:items-center sm:px-6",
             dragging
               ? "border-teal-500 bg-teal-500/10"
-              : "border-border bg-card hover:border-teal-500/50",
+              : "border-teal-600/35 bg-card hover:border-teal-600 hover:bg-teal-500/5",
           )}
         >
-          <div className={cn("mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl", tone.bg)}>
-            <Upload className={cn("h-5 w-5", tone.icon)} />
-          </div>
-          <p className="text-sm font-medium text-foreground">
-            PDF, PNG, JPG, DOC, XLS — shu yerga tashlang
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Nom majburiy · faqat lotincha · maks. 25 MB · tahrirlash mumkin emas
-          </p>
-        </div>
+          <span
+            className={cn(
+              "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ring-1",
+              tone.bg,
+              tone.ring,
+            )}
+          >
+            <Upload className={cn("h-6 w-6", tone.icon)} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold text-foreground">
+              {uploadM.isPending ? "Fayl yuklanmoqda…" : "Fayl yuklash"}
+            </span>
+            <span className="mt-1 block text-sm text-muted-foreground">
+              Shu kartani bosing — fayl tanlash oynasi ochiladi. Yoki faylni shu yerga tashlang.
+            </span>
+            <span className="mt-3 flex flex-wrap gap-1.5">
+              {["PDF", "PNG", "JPG", "DOC", "XLS"].map((fmt) => (
+                <span
+                  key={fmt}
+                  className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-foreground"
+                >
+                  {fmt}
+                </span>
+              ))}
+            </span>
+            <span className="mt-2 block text-xs text-muted-foreground">
+              Nom majburiy va faqat lotincha · 1 ta fayl · ko‘pi bilan 25 MB · keyin tahrirlab bo‘lmaydi
+            </span>
+          </span>
+          <span className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white">
+            <Upload className="h-4 w-4" />
+            Fayl tanlash
+          </span>
+        </button>
       ) : null}
 
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">

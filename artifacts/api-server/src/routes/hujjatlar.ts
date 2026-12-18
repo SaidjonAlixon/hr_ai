@@ -30,6 +30,7 @@ import {
 } from "../lib/hujjatlar-access";
 import { HUJJATLAR_ALLOWED_EXTS, mimeForExt } from "../lib/hujjatlar-catalog";
 import { HUJJAT_SHEET_EXTS, previewHujjatSheet } from "../lib/hujjatlar-sheet";
+import { HUJJAT_DOC_EXTS, previewHujjatDoc } from "../lib/hujjatlar-doc";
 import {
   buildHujjatAuditPdf,
   buildHujjatAuditXlsx,
@@ -440,7 +441,8 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
           f.ext === "jpeg" ||
           f.ext === "webp" ||
           f.ext === "txt" ||
-          HUJJAT_SHEET_EXTS.has(f.ext),
+          HUJJAT_SHEET_EXTS.has(f.ext) ||
+          HUJJAT_DOC_EXTS.has(f.ext),
       })),
     });
   } catch (err) {
@@ -824,6 +826,75 @@ router.get("/hujjatlar/files/:id/sheet", requireAuth, async (req: AuthRequest, r
     }
     logger.error({ err }, "GET /hujjatlar/files/:id/sheet");
     res.status(503).json({ error: "Jadval ochilmadi" });
+  }
+});
+
+/** GET /hujjatlar/files/:id/doc — Word hujjatini sahifada ko‘rish */
+router.get("/hujjatlar/files/:id/doc", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  try {
+    await ensureHujjatlarSchema();
+    const fileId = Number(req.params.id);
+    const user = await actorWithName(req);
+
+    const [file] = await db
+      .select()
+      .from(documentFilesTable)
+      .where(and(eq(documentFilesTable.id, fileId), isNull(documentFilesTable.deletedAt)))
+      .limit(1);
+    if (!file) {
+      res.status(404).json({ error: "Fayl topilmadi" });
+      return;
+    }
+    if (!HUJJAT_DOC_EXTS.has(file.ext)) {
+      res.status(400).json({ error: "Bu fayl Word hujjati emas" });
+      return;
+    }
+    const [folder] = await db
+      .select()
+      .from(documentFoldersTable)
+      .where(eq(documentFoldersTable.id, file.folderId))
+      .limit(1);
+    if (!folder) {
+      res.status(404).json({ error: "Papka topilmadi" });
+      return;
+    }
+    const caps = await resolveHujjatCaps({
+      user,
+      sectionId: folder.sectionId,
+      folderId: folder.id,
+    });
+    if (!caps.canView) {
+      res.status(403).json({ error: "Ko‘rishga ruxsat yo‘q" });
+      return;
+    }
+
+    const stored = await readFileBuffer(file.storageKey);
+    if (!stored) {
+      res.status(404).json({ error: "Fayl saqlovda topilmadi" });
+      return;
+    }
+
+    const preview = await previewHujjatDoc(stored.buffer, file.ext);
+    await logHujjatAccess({
+      userId: user.id,
+      userName: user.fullName,
+      action: "view",
+      fileId: file.id,
+      folderId: folder.id,
+      sectionId: folder.sectionId,
+      detail: "doc",
+      ...clientMeta(req),
+    });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(preview);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "";
+    if (message.includes("ochib bo‘lmadi")) {
+      res.status(422).json({ error: message });
+      return;
+    }
+    logger.error({ err }, "GET /hujjatlar/files/:id/doc");
+    res.status(503).json({ error: "Word hujjati ochilmadi" });
   }
 });
 

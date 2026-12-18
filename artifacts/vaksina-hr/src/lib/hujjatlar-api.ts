@@ -310,6 +310,16 @@ export function useHujjatSheetPreview(fileId: number | null, enabled = true) {
   });
 }
 
+export function useHujjatDocPreview(fileId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: ["hujjatlar-file-doc", fileId],
+    queryFn: () => api<{ html: string }>(`/hujjatlar/files/${fileId}/doc`),
+    enabled: enabled && !!fileId,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
 export function useHujjatFileActivity(fileId: number | null, enabled = true) {
   return useQuery({
     queryKey: ["hujjatlar-file-activity", fileId],

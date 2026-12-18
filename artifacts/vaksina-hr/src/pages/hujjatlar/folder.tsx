@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { CapPills, HujjatBack, HujjatEmpty, HujjatPanel, HujjatShell } from "./ui";
 import { HujjatSheetPreview } from "./sheet-preview";
+import { HujjatDocPreview } from "./doc-preview";
 
 const ACCEPT =
   ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -751,7 +752,7 @@ export default function HujjatlarFolderPage() {
           <div
             className={cn(
               "flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl",
-              ["xlsx", "xls", "csv"].includes(previewFile.ext) ? "max-w-6xl" : "max-w-4xl",
+              ["xlsx", "xls", "csv", "docx", "doc"].includes(previewFile.ext) ? "max-w-6xl" : "max-w-4xl",
             )}
           >
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
@@ -781,6 +782,8 @@ export default function HujjatlarFolderPage() {
             <div className="flex min-h-[50vh] flex-1 flex-col bg-muted">
               {["xlsx", "xls", "csv"].includes(previewFile.ext) ? (
                 <HujjatSheetPreview fileId={previewFile.id} />
+              ) : ["docx", "doc"].includes(previewFile.ext) ? (
+                <HujjatDocPreview fileId={previewFile.id} />
               ) : previewFile.mimeType.startsWith("image/") ||
                 ["png", "jpg", "jpeg", "webp"].includes(previewFile.ext) ? (
                 <img

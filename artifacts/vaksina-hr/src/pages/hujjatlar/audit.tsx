@@ -1,22 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   Activity,
   Download,
   Eye,
-  FileSpreadsheet,
-  FileText,
   FolderOpen,
   KeyRound,
   Trash2,
   Upload,
-  X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   downloadHujjatAudit,
   formatHujjatDate,
-  hujjatAuditExportUrl,
   useHujjatAccess,
   useHujjatAudit,
   type HujjatAuditLog,
@@ -87,8 +83,6 @@ export default function HujjatlarAuditPage() {
   const [q, setQ] = useState("");
   const [action, setAction] = useState<(typeof ACTION_FILTERS)[number]["id"]>("all");
   const [busy, setBusy] = useState<"xlsx" | "pdf" | null>(null);
-  const [preview, setPreview] = useState<"xlsx" | "pdf" | null>(null);
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   const logs = auditQ.data?.logs ?? [];
   const filtered = useMemo(() => {
@@ -107,40 +101,6 @@ export default function HujjatlarAuditPage() {
     for (const l of logs) map[l.action] = (map[l.action] || 0) + 1;
     return map;
   }, [logs]);
-
-  useEffect(() => {
-    if (preview !== "pdf") {
-      setPdfUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
-      return;
-    }
-    let alive = true;
-    let objectUrl: string | null = null;
-    void fetch(hujjatAuditExportUrl("pdf"), { credentials: "include" })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("PDF ochilmadi");
-        return res.blob();
-      })
-      .then((blob) => {
-        objectUrl = URL.createObjectURL(blob);
-        if (alive) setPdfUrl(objectUrl);
-        else URL.revokeObjectURL(objectUrl);
-      })
-      .catch((err: unknown) => {
-        toast({
-          title: "PDF ochilmadi",
-          description: err instanceof Error ? err.message : "Xatolik",
-          variant: "destructive",
-        });
-        setPreview(null);
-      });
-    return () => {
-      alive = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [preview, toast]);
 
   async function onDownload(format: "xlsx" | "pdf") {
     setBusy(format);
@@ -190,15 +150,11 @@ export default function HujjatlarAuditPage() {
               <h1 className="mt-2 text-2xl font-bold tracking-tight">Kim nima qildi</h1>
               <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                 Har bir yozuvda xodim, harakat, bo‘lim, papka va hujjat ko‘rinadi. Jurnalni Excel yoki PDF qilib
-                saytda ochish va yuklab olish mumkin.
+                yuklab olish mumkin.
               </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="gap-1.5" onClick={() => setPreview("xlsx")}>
-              <FileSpreadsheet className="h-4 w-4" />
-              Excelni ko‘rish
-            </Button>
             <Button
               variant="outline"
               className="gap-1.5"
@@ -207,10 +163,6 @@ export default function HujjatlarAuditPage() {
             >
               <Download className="h-4 w-4" />
               Excel yuklab olish
-            </Button>
-            <Button variant="outline" className="gap-1.5" onClick={() => setPreview("pdf")}>
-              <FileText className="h-4 w-4" />
-              PDFni ko‘rish
             </Button>
             <Button
               className="gap-1.5 bg-teal-700 text-white hover:bg-teal-600"
@@ -335,69 +287,6 @@ export default function HujjatlarAuditPage() {
           </div>
         )}
       </div>
-
-      {preview ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4">
-          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-              <div>
-                <p className="font-semibold text-foreground">
-                  {preview === "pdf" ? "Audit PDF" : "Audit Excel"}
-                </p>
-                <p className="text-xs text-muted-foreground">To‘liq jurnal · {logs.length} ta yozuv</p>
-              </div>
-              <div className="flex items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => void onDownload(preview)}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Yuklab olish
-                </Button>
-                <Button size="icon" variant="ghost" onClick={() => setPreview(null)} aria-label="Yopish">
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-            {preview === "pdf" ? (
-              pdfUrl ? (
-                <iframe title="Audit PDF" src={pdfUrl} className="h-[75vh] w-full border-0 bg-muted" />
-              ) : (
-                <p className="px-4 py-16 text-center text-sm text-muted-foreground">PDF ochilmoqda…</p>
-              )
-            ) : (
-              <div className="min-h-0 flex-1 overflow-auto">
-                <table className="min-w-[900px] w-full text-left text-xs">
-                  <thead className="sticky top-0 bg-muted">
-                    <tr>
-                      {["Vaqt", "Xodim", "Harakat", "Bo‘lim", "Papka", "Hujjat", "Izoh"].map((h) => (
-                        <th key={h} className="border-b border-border px-3 py-2 font-semibold">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {logs.map((l) => (
-                      <tr key={l.id} className="odd:bg-background even:bg-muted/40">
-                        <td className="whitespace-nowrap px-3 py-1.5">{formatHujjatDate(l.createdAt)}</td>
-                        <td className="px-3 py-1.5">{l.userName || "—"}</td>
-                        <td className="px-3 py-1.5">{labelOf(l)}</td>
-                        <td className="px-3 py-1.5">{l.sectionTitle || "—"}</td>
-                        <td className="px-3 py-1.5">{l.folderTitle || "—"}</td>
-                        <td className="px-3 py-1.5">{l.fileName || "—"}</td>
-                        <td className="px-3 py-1.5">{l.detail || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : null}
     </HujjatShell>
   );
 }

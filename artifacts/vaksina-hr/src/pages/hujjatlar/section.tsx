@@ -62,7 +62,7 @@ export default function HujjatlarSectionPage() {
               {section.position}-bo‘lim · {roots.length} papka · {fileTotal} fayl
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">{section.title}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{section.description}</p>
+            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{section.description}</p>
             <div className="mt-3">
               <CapPills caps={section.caps} size="md" />
             </div>
@@ -86,35 +86,35 @@ export default function HujjatlarSectionPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((f) => {
             const tone = HUJJAT_TONE[f.iconTone] || HUJJAT_TONE.blue;
             return (
               <Link
                 key={f.id}
                 href={`/hujjatlar/papka/${f.id}`}
-                className="group overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg"
+                className="group flex h-full min-h-[220px] flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg"
               >
                 <div
                   className={cn(
-                    "flex items-center justify-center bg-gradient-to-br px-4 py-6",
+                    "flex items-center justify-center bg-gradient-to-br px-4 py-8",
                     tone.banner,
                     tone.bg,
                   )}
                 >
                   <div
                     className={cn(
-                      "flex h-14 w-14 items-center justify-center rounded-2xl ring-1 shadow-sm",
+                      "flex h-16 w-16 items-center justify-center rounded-2xl ring-1 shadow-sm",
                       tone.bg,
                       tone.ring,
                     )}
                   >
-                    <Folder className={cn("h-7 w-7", tone.icon)} strokeWidth={2.2} />
+                    <Folder className={cn("h-8 w-8", tone.icon)} strokeWidth={2.2} />
                   </div>
                 </div>
-                <div className="space-y-2 p-4">
+                <div className="flex flex-1 flex-col space-y-2 p-5">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-[15px] font-bold text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                    <h2 className="text-base font-bold text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
                       {f.title}
                     </h2>
                     <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -122,7 +122,7 @@ export default function HujjatlarSectionPage() {
                       {(f.childCount || 0) > 0 ? ` · ${f.childCount} papka` : ""}
                     </span>
                   </div>
-                  <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                  <p className="line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted-foreground">
                     {f.description}
                   </p>
                 </div>

@@ -13,7 +13,7 @@ export function HujjatShell({
   className?: string;
 }) {
   return (
-    <div className={cn("mx-auto max-w-6xl space-y-7 px-4 py-6 sm:px-6", className)}>
+    <div className={cn("w-full max-w-none space-y-6 px-1 py-4 sm:px-2 sm:py-5", className)}>
       {children}
     </div>
   );

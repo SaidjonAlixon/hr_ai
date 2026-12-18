@@ -441,14 +441,14 @@ export default function HujjatlarFolderPage() {
       </div>
 
       {(data.childFolders?.length ?? 0) > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.childFolders.map((c) => {
             const cTone = HUJJAT_TONE[c.iconTone] || HUJJAT_TONE.blue;
             return (
               <Link
                 key={c.id}
                 href={`/hujjatlar/papka/${c.id}`}
-                className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-teal-500/50 hover:shadow-md"
+                className="group flex min-h-[104px] items-start gap-3 rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-teal-500/50 hover:shadow-md"
               >
                 <div
                   className={cn(

@@ -324,7 +324,7 @@ export default function HujjatlarManagePage() {
   const showFolderForm = mode === "folder" || editingFolderId != null;
 
   return (
-    <HujjatShell className="max-w-5xl">
+    <HujjatShell>
       <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex items-start gap-3">
           <HujjatBack href="/hujjatlar" />

@@ -83,7 +83,7 @@ export default function HujjatlarPage() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               Korxona hujjatlar arxivi
             </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
               Filial, litsenziya va HR hujjatlari — yuklash, ko‘rish va asl formatda yuklab olish.
               Fayllar raqamli hash bilan himoyalangan; tahrirlash yo‘q.
             </p>
@@ -100,7 +100,7 @@ export default function HujjatlarPage() {
             </div>
           </div>
           {full ? (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 xl:flex-nowrap">
               <Button asChild className="gap-2 bg-teal-700 text-white hover:bg-teal-600">
                 <Link href="/hujjatlar/boshqaruv">
                   <Layers className="h-4 w-4" />
@@ -136,9 +136,9 @@ export default function HujjatlarPage() {
       />
 
       {sectionsQ.isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-48 animate-pulse rounded-3xl bg-muted" />
+            <div key={i} className="h-64 animate-pulse rounded-3xl bg-muted" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -151,7 +151,7 @@ export default function HujjatlarPage() {
           }
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((s, idx) => {
             const tone = HUJJAT_TONE[SECTION_TONES[idx % SECTION_TONES.length]!] || HUJJAT_TONE.teal;
             const roots = s.rootFolders ?? s.folders.filter((f) => !f.parentFolderId);
@@ -160,19 +160,19 @@ export default function HujjatlarPage() {
               <Link
                 key={s.id}
                 href={`/hujjatlar/${s.slug}`}
-                className="group relative overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg"
+                className="group relative flex h-full min-h-[260px] flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg"
               >
                 <div className={cn("h-1.5 bg-gradient-to-r", tone.banner)} />
-                <div className="p-5">
-                  <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex flex-1 flex-col p-6">
+                  <div className="mb-5 flex items-start justify-between gap-3">
                     <div
                       className={cn(
-                        "flex h-12 w-12 items-center justify-center rounded-2xl ring-1",
+                        "flex h-14 w-14 items-center justify-center rounded-2xl ring-1",
                         tone.bg,
                         tone.ring,
                       )}
                     >
-                      <FolderOpen className={cn("h-6 w-6", tone.icon)} />
+                      <FolderOpen className={cn("h-7 w-7", tone.icon)} />
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
@@ -183,13 +183,13 @@ export default function HujjatlarPage() {
                       </span>
                     </div>
                   </div>
-                  <h2 className="text-base font-bold text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                  <h2 className="text-lg font-bold text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
                     {s.title}
                   </h2>
-                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-2 line-clamp-3 min-h-[3.75rem] text-sm leading-relaxed text-muted-foreground">
                     {s.description}
                   </p>
-                  <div className="mt-4">
+                  <div className="mt-auto pt-5">
                     <CapPills caps={s.caps} size="md" />
                   </div>
                 </div>

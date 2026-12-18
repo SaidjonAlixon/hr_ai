@@ -64,6 +64,7 @@ import {
   KeyRound,
   Activity,
   Gift,
+  FolderOpen,
 } from 'lucide-react';
 import {
   useLogout,
@@ -97,7 +98,8 @@ import { useCall } from '@/lib/calls/engine';
 import { useI18n, navLabelForPath } from '@/i18n/I18nProvider';
 import { updateMyProfile } from '@/lib/face-id';
 import { VerifiedBadge, VerifiedName } from "@/components/VerifiedBadge";
-import { isHrManager, isHrRole, isHrOversight, isHrDirektor, isBlockedForHrDirektor, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewEmployeesFull, canViewDavomat, canViewUlanganlar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewOmborxona, canViewLogistika, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canManageStudents, canSeeAbet, canUseDocumentScanner, isBoshAdmin } from "@/lib/roles";
+import { isHrManager, isHrRole, isHrOversight, isHrDirektor, isBlockedForHrDirektor, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewEmployeesFull, canViewDavomat, canViewUlanganlar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewOmborxona, canViewLogistika, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canManageStudents, canSeeAbet, canUseDocumentScanner, isBoshAdmin, hasDefaultHujjatlarAccess } from "@/lib/roles";
+import { useHujjatAccess } from "@/lib/hujjatlar-api";
 import { AI_CHAT_ENABLED } from "@/lib/chat-flag";
 import { useTelegramMiniAppChrome } from '@/pages/tg-entry';
 import { Button } from '@/components/ui/button';
@@ -170,6 +172,7 @@ const NAV_SECTIONS: {
       '/kirish',
       '/preboarding',
       '/darsliklar',
+      '/hujjatlar',
       '/atestatsiya',
       '/javob-olish',
       '/javob-olish/holat',
@@ -391,6 +394,7 @@ function linkToNavPath(linkUrl?: string | null): string | null {
   if (path.startsWith('/vazifalar')) return '/vazifalar';
   if (path.startsWith('/eslatmalar')) return '/eslatmalar';
   if (path.startsWith('/sovga')) return '/sovga';
+  if (path.startsWith('/hujjatlar')) return '/hujjatlar';
   if (path.startsWith('/chat')) return '/chat';
   if (path.startsWith('/kirish')) return '/kirish';
   if (path.startsWith('/preboarding')) return '/preboarding';
@@ -705,6 +709,10 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
   const isRecruiter = user?.role === 'recruiter';
   const isPharmacyStaff = user?.role === 'koordinator' || user?.role === 'mudir';
   const davomatDashHome = usesDavomatDashboardHome(user?.role);
+  const hujjatAccessQ = useHujjatAccess(!!user);
+  const canSeeHujjatlarNav =
+    hujjatAccessQ.data?.visible === true ||
+    (hujjatAccessQ.isLoading && hasDefaultHujjatlarAccess(user));
   const [badgesOn, setBadgesOn] = React.useState(false);
 
   React.useEffect(() => {
@@ -1052,6 +1060,13 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     if (location.startsWith('/admin/scanner') && !canUseDocumentScanner(user.role)) {
       setLocation('/dashboard');
     }
+    if (
+      location.startsWith('/hujjatlar') &&
+      hujjatAccessQ.data &&
+      !hujjatAccessQ.data.visible
+    ) {
+      setLocation('/dashboard');
+    }
     if (location.startsWith('/admin/yordamchi-ai') && user.role !== 'admin') {
       setLocation('/dashboard');
     }
@@ -1077,12 +1092,13 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         location.startsWith('/qongiroq') ||
         location.startsWith('/abet') ||
         location.startsWith('/admin/scanner') ||
+        location.startsWith('/hujjatlar') ||
         location === '/notifications';
       if (!allowed) {
         setLocation(user.role === 'resepsion' ? '/resepsion' : '/vazifalar');
       }
     }
-  }, [isLoading, isAuthenticated, user, setLocation, location, canSeeSmenaFilial, isKoordinator, smenaAccessQ.isLoading]);
+  }, [isLoading, isAuthenticated, user, setLocation, location, canSeeSmenaFilial, isKoordinator, smenaAccessQ.isLoading, hujjatAccessQ.data]);
 
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center">Yuklanmoqda...</div>;
@@ -1127,6 +1143,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
   const hisobNav = { name: 'Oylik hisob', path: '/hisobkitob', icon: Calculator };
   const reytingNav = { name: 'Reyting', path: '/reyting', icon: Trophy };
   const darsliklarNav = { name: 'Darsliklar', path: '/darsliklar', icon: BookOpen };
+  const hujjatlarNav = { name: 'Hujjatlar', path: '/hujjatlar', icon: FolderOpen };
   const darslikJoylashNav = { name: 'Darslik joylash', path: '/admin/darsliklar', icon: Library };
   const oquvchilarNav = { name: 'O‘quvchilar', path: '/oquvchilar', icon: GraduationCap };
   const atestatsiyaNav = { name: 'Atestatsiya', path: '/atestatsiya', icon: BadgeCheck };
@@ -1169,6 +1186,13 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         { name: "Sovg'a", path: '/sovga', icon: Gift },
         ...next.slice(at),
       ];
+    }
+    // Hujjatlar — bosh admin / direktor yoki grant berilganlar
+    if (canSeeHujjatlarNav && !next.some((i) => i.path === '/hujjatlar')) {
+      const darslikIdx = next.findIndex((i) => i.path === '/darsliklar');
+      const dashIdx = next.findIndex((i) => i.path === '/dashboard');
+      const at = darslikIdx >= 0 ? darslikIdx + 1 : dashIdx >= 0 ? dashIdx + 1 : next.length;
+      next = [...next.slice(0, at), hujjatlarNav, ...next.slice(at)];
     }
     // AyTi zayavka — barcha rollar (farmasevt, mudir, ofis, ...)
     if (!next.some((i) => i.path === '/it')) {
@@ -2086,6 +2110,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     .filter((item) => item.path !== '/admin/ai-telefon' || userRole === 'admin')
     .filter((item) => item.path !== '/admin/api-tokens' || isBoshAdmin(user))
     .filter((item) => item.path !== '/admin/api-devor' || isBoshAdmin(user))
+    .filter((item) => item.path !== '/hujjatlar' || canSeeHujjatlarNav)
     .filter((item) => item.path !== '/distribyutsiya' || canViewDistribyutsiya(userRole))
     .filter((item) => item.path !== '/omborxona-ish' || canViewOmborxona(userRole))
     .filter((item) => item.path !== '/davomat/analytics')
@@ -2197,14 +2222,19 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             <span
               className={cn(
                 'min-w-0 flex-1 text-[12.5px] leading-snug tracking-tight break-words',
+                item.path === '/hujjatlar' && 'font-bold text-white',
                 opts.nested && active && 'font-bold text-white',
                 opts.nested && !active && 'font-semibold text-white group-hover:text-white',
-                !opts.nested && 'font-semibold text-white/90',
+                !opts.nested && item.path !== '/hujjatlar' && 'font-semibold text-white/90',
               )}
             >
               {navLabelForPath(item.path, t, item.name)}
             </span>
-            {opts.nested && active && !navEditMode ? (
+            {item.path === '/hujjatlar' && !navEditMode ? (
+              <span className="shrink-0 rounded-full bg-orange-500 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white shadow-sm">
+                YANGI
+              </span>
+            ) : opts.nested && active && !navEditMode ? (
               <span className="app-sidebar-active-dot shrink-0" aria-hidden />
             ) : (
               <NavBadge count={count} pulse={pulse} tone={opts.nested ? 'soft' : 'rose'} />
@@ -2214,21 +2244,27 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       </>
     );
 
+    const isHujjatlar = item.path === '/hujjatlar';
     const className = cn(
       'group relative flex items-center gap-2.5 transition-all duration-200',
       opts.collapsed && 'justify-center px-0 py-2',
-      opts.nested
+      isHujjatlar && !opts.collapsed
         ? cn(
-            'rounded-xl px-2.5 py-2',
-            active
-              ? 'app-sidebar-nested-item-active'
-              : 'app-sidebar-nested-item',
+            'rounded-full border border-white/90 bg-teal-700/90 px-3 py-2 shadow-sm ring-1 ring-teal-400/40',
+            active && 'bg-teal-600',
           )
-        : cn(
-            !opts.collapsed && 'rounded-lg px-2.5 py-2',
-            opts.collapsed && 'rounded-xl',
-            active ? 'app-sidebar-nav-item-active' : 'app-sidebar-nav-item active:scale-[0.99]',
-          ),
+        : opts.nested
+          ? cn(
+              'rounded-xl px-2.5 py-2',
+              active
+                ? 'app-sidebar-nested-item-active'
+                : 'app-sidebar-nested-item',
+            )
+          : cn(
+              !opts.collapsed && 'rounded-lg px-2.5 py-2',
+              opts.collapsed && 'rounded-xl',
+              active ? 'app-sidebar-nav-item-active' : 'app-sidebar-nav-item active:scale-[0.99]',
+            ),
       navEditMode && 'cursor-grab active:cursor-grabbing ring-1 ring-transparent',
       isDropTarget && 'ring-violet-400/60 bg-violet-500/15',
     );
@@ -2441,7 +2477,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     });
 
   return (
-    <div className="flex h-[100dvh] bg-background overflow-hidden">
+    <div className="flex h-[100dvh] overflow-hidden bg-[hsl(214_28%_93%)] dark:bg-background">
       <NavPrefetcher paths={navItems.map((i) => i.path)} />
       {/* Mobil: fon (overlay) */}
       {mobileOpen ? (
@@ -2768,9 +2804,8 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         </DialogContent>
       </Dialog>
 
-      <div className="app-autumn-stage relative flex min-w-0 w-full flex-1 flex-col overflow-hidden">
-        <div className="app-autumn-bg" aria-hidden="true" />
-        <header className="app-autumn-chrome safe-top relative z-[4] flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:h-14 sm:px-5">
+      <div className="app-autumn-stage app-corporate-stage relative flex min-w-0 w-full flex-1 flex-col overflow-hidden bg-background">
+        <header className="app-autumn-chrome safe-top relative z-[4] flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:h-14 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -2799,28 +2834,6 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
             </Link>
           </div>
         </header>
-
-        {/* Qor parchaları (qor1–4) — shamlar qish.png fonida */}
-        <div className="app-autumn-leaves" aria-hidden="true">
-          <span className="app-autumn-flake app-autumn-flake--a" />
-          <span className="app-autumn-flake app-autumn-flake--b" />
-          <span className="app-autumn-flake app-autumn-flake--c" />
-          <span className="app-autumn-flake app-autumn-flake--d" />
-          <span className="app-autumn-flake app-autumn-flake--e" />
-          <span className="app-autumn-flake app-autumn-flake--f" />
-          <span className="app-autumn-flake app-autumn-flake--g" />
-          <span className="app-autumn-flake app-autumn-flake--h" />
-          <span className="app-autumn-flake app-autumn-flake--i" />
-          <span className="app-autumn-flake app-autumn-flake--j" />
-          <span className="app-autumn-flake app-autumn-flake--k" />
-          <span className="app-autumn-flake app-autumn-flake--l" />
-          <span className="app-autumn-flake app-autumn-flake--m" />
-          <span className="app-autumn-flake app-autumn-flake--n" />
-          <span className="app-autumn-flake app-autumn-flake--o" />
-          <span className="app-autumn-flake app-autumn-flake--p" />
-          <span className="app-autumn-flake app-autumn-flake--q" />
-          <span className="app-autumn-flake app-autumn-flake--r" />
-        </div>
 
         <SovgaGiftDock />
 

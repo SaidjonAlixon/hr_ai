@@ -318,6 +318,14 @@ export function isBoshAdmin(user?: { role?: string | null; login?: string | null
   return logins.includes((user?.login ?? "").trim().toLowerCase());
 }
 
+/** Hujjatlar — default to‘liq kirish (bosh admin + direktor/asoschi). Boshqalar faqat grant orqali. */
+export function hasDefaultHujjatlarAccess(
+  user?: { role?: string | null; login?: string | null } | null,
+): boolean {
+  if (!user) return false;
+  return isBoshAdmin(user) || isDirectorRole(user.role);
+}
+
 /**
  * Davomat izohlari (sababli / erta-ketish) — SB va sb_boshliq.
  * Bosh admin ham ko‘radi (o‘zi yozadi).

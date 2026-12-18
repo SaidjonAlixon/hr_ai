@@ -43,3 +43,4 @@ export * from "./dismissed-staff";
 export * from "./hikvision";
 export * from "./customer-ratings";
 export * from "./api-access";
+export * from "./hujjatlar";

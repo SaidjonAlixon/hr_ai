@@ -1801,6 +1801,11 @@ CREATE INDEX IF NOT EXISTS mobile_att_audit_action_idx ON mobile_attendance_audi
   } catch (err) {
     logger.warn({ err }, "API access schema ensure skipped");
   }
+  try {
+    await ensureHujjatlarSchema();
+  } catch (err) {
+    logger.warn({ err }, "Hujjatlar schema ensure skipped");
+  }
 
   try {
     const { syncAllRoleDepartmentAssignments } = await import("./role-departments");
@@ -2512,6 +2517,132 @@ export async function ensureApiAccessSchema(): Promise<void> {
     logger.info("API access tokens schema ensured");
   } catch (err) {
     logger.warn({ err }, "API access schema ensure failed");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+const HUJJATLAR_SQL = `
+CREATE TABLE IF NOT EXISTS document_sections (
+  id SERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS document_folders (
+  id SERIAL PRIMARY KEY,
+  section_id INTEGER NOT NULL REFERENCES document_sections(id) ON DELETE CASCADE,
+  parent_folder_id INTEGER REFERENCES document_folders(id) ON DELETE CASCADE,
+  slug TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  icon_tone TEXT NOT NULL DEFAULT 'blue',
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (section_id, slug)
+);
+ALTER TABLE document_folders ADD COLUMN IF NOT EXISTS parent_folder_id INTEGER REFERENCES document_folders(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS document_folders_section_idx ON document_folders (section_id);
+CREATE INDEX IF NOT EXISTS document_folders_parent_idx ON document_folders (parent_folder_id);
+CREATE TABLE IF NOT EXISTS document_files (
+  id SERIAL PRIMARY KEY,
+  folder_id INTEGER NOT NULL REFERENCES document_folders(id) ON DELETE CASCADE,
+  original_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+  ext TEXT NOT NULL DEFAULT '',
+  size_bytes BIGINT NOT NULL DEFAULT 0,
+  storage_key TEXT NOT NULL,
+  file_url TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  uploaded_by_id INTEGER,
+  uploaded_by_name TEXT,
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at TIMESTAMPTZ,
+  deleted_by_id INTEGER,
+  deleted_by_name TEXT
+);
+CREATE INDEX IF NOT EXISTS document_files_folder_idx ON document_files (folder_id);
+CREATE INDEX IF NOT EXISTS document_files_sha_idx ON document_files (sha256);
+CREATE INDEX IF NOT EXISTS document_files_uploaded_at_idx ON document_files (uploaded_at);
+CREATE TABLE IF NOT EXISTS document_permissions (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  section_id INTEGER,
+  folder_id INTEGER,
+  can_view BOOLEAN NOT NULL DEFAULT TRUE,
+  can_upload BOOLEAN NOT NULL DEFAULT FALSE,
+  can_download BOOLEAN NOT NULL DEFAULT FALSE,
+  valid_from TIMESTAMPTZ,
+  valid_until TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'active',
+  note TEXT,
+  granted_by_id INTEGER,
+  granted_by_name TEXT,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  revoked_at TIMESTAMPTZ,
+  revoked_by_id INTEGER,
+  revoked_by_name TEXT
+);
+CREATE INDEX IF NOT EXISTS document_permissions_user_idx ON document_permissions (user_id);
+CREATE INDEX IF NOT EXISTS document_permissions_status_idx ON document_permissions (status);
+CREATE TABLE IF NOT EXISTS document_access_logs (
+  id SERIAL PRIMARY KEY,
+  file_id INTEGER,
+  folder_id INTEGER,
+  section_id INTEGER,
+  user_id INTEGER NOT NULL,
+  user_name TEXT,
+  action TEXT NOT NULL,
+  detail TEXT,
+  ip TEXT,
+  user_agent TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS document_access_logs_file_idx ON document_access_logs (file_id);
+CREATE INDEX IF NOT EXISTS document_access_logs_user_idx ON document_access_logs (user_id);
+CREATE INDEX IF NOT EXISTS document_access_logs_created_idx ON document_access_logs (created_at);
+`;
+
+export async function ensureHujjatlarSchema(): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query(HUJJATLAR_SQL);
+    // Seed katalog
+    const { HUJJATLAR_CATALOG } = await import("./hujjatlar-catalog");
+    for (const section of HUJJATLAR_CATALOG) {
+      // Seed faqat yangi yozuv qo‘shadi — admin tahrirlarini qayta yozmaydi
+      const sec = await client.query<{ id: number }>(
+        `INSERT INTO document_sections (slug, title, description, position)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (slug) DO UPDATE SET slug = document_sections.slug
+         RETURNING id`,
+        [section.slug, section.title, section.description, section.position],
+      );
+      const sectionId = sec.rows[0]!.id;
+      for (const folder of section.folders) {
+        await client.query(
+          `INSERT INTO document_folders (section_id, slug, title, description, icon_tone, position)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (section_id, slug) DO NOTHING`,
+          [
+            sectionId,
+            folder.slug,
+            folder.title,
+            folder.description,
+            folder.iconTone,
+            folder.position,
+          ],
+        );
+      }
+    }
+    logger.info("Hujjatlar schema ensured");
+  } catch (err) {
+    logger.warn({ err }, "Hujjatlar schema ensure failed");
     throw err;
   } finally {
     client.release();

@@ -81,6 +81,7 @@ import adminApiTokensRouter from "./admin-api-tokens";
 import adminGeminiRouter from "./admin-gemini";
 import openApiV1Router from "./open-api-v1";
 import sovgaRouter from "./sovga";
+import hujjatlarRouter from "./hujjatlar";
 
 const router: IRouter = Router();
 
@@ -93,6 +94,7 @@ router.use(disciplineRouter);
 router.use(explanationLettersRouter);
 router.use(malumotnomaRouter);
 router.use(sovgaRouter);
+router.use(hujjatlarRouter);
 router.use(scannerDocsRouter);
 router.use(abetRouter);
 router.use(customerRatingsRouter);

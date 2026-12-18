@@ -59,32 +59,33 @@
 }
 
 :root {
-  --background: 220 20% 97%;
-  --foreground: 224 47% 11%;
+  /* Kunduz: yumshoq kulrang-ko‘k fon — oq kartalar ajraladi */
+  --background: 214 28% 93%;
+  --foreground: 222 47% 11%;
 
-  --border: 220 13% 91%;
-  --input: 220 13% 91%;
+  --border: 214 20% 84%;
+  --input: 214 22% 90%;
   --ring: 212 67% 32%;
 
   --card: 0 0% 100%;
-  --card-foreground: 224 47% 11%;
-  --card-border: 220 13% 91%;
+  --card-foreground: 222 47% 11%;
+  --card-border: 214 20% 86%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 224 47% 11%;
-  --popover-border: 220 13% 91%;
+  --popover-foreground: 222 47% 11%;
+  --popover-border: 214 20% 86%;
 
   --primary: 212 67% 32%;
   --primary-foreground: 210 40% 98%;
 
-  --secondary: 210 40% 96%;
-  --secondary-foreground: 212 67% 32%;
+  --secondary: 214 24% 90%;
+  --secondary-foreground: 212 67% 28%;
 
-  --muted: 220 14% 96%;
-  --muted-foreground: 220 9% 46%;
+  --muted: 214 22% 90%;
+  --muted-foreground: 215 16% 40%;
 
-  --accent: 220 14% 96%;
-  --accent-foreground: 224 47% 11%;
+  --accent: 214 24% 90%;
+  --accent-foreground: 222 47% 11%;
 
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 40% 98%;
@@ -168,158 +169,147 @@
 }
 
 /* —— Qish (winter) asosiy fon — barcha Layout sahifalari —— */
-.app-autumn-stage {
+/* Korporativ platforma: yumshoq fon + oq kartalar. Qish rasmi faqat login. Blur yo‘q (qotishni oldini olish). */
+.app-autumn-stage,
+.app-corporate-stage {
   isolation: isolate;
-  background: transparent;
-  /* Tokenlar — oqiroq shisha (yozuv aniq, qish fon hali ko‘rinsin) */
-  --color-background: transparent;
-  --color-card: rgb(255 255 255 / 0.82);
-  --color-muted: rgb(248 250 252 / 0.78);
-  --color-secondary: rgb(255 255 255 / 0.8);
-  --color-accent: rgb(255 255 255 / 0.78);
-  --color-border: rgb(148 163 184 / 0.45);
-  --color-input: rgb(255 255 255 / 0.88);
+  background:
+    linear-gradient(165deg, hsl(214 36% 94%) 0%, hsl(210 30% 92%) 42%, hsl(216 26% 93%) 100%);
+  color: hsl(var(--foreground));
 }
 
-.dark .app-autumn-stage {
-  --color-background: transparent;
-  --color-card: rgb(14 18 36 / 0.88);
-  --color-muted: rgb(255 255 255 / 0.1);
-  --color-secondary: rgb(255 255 255 / 0.12);
-  --color-accent: rgb(255 255 255 / 0.12);
-  --color-border: rgb(196 181 253 / 0.22);
-  --color-input: rgb(18 22 42 / 0.92);
-  --color-foreground: rgb(248 250 252);
-  --color-muted-foreground: rgb(203 213 225);
-  --color-card-foreground: rgb(248 250 252);
-  color: rgb(248 250 252);
+.dark .app-autumn-stage,
+.dark .app-corporate-stage {
+  background:
+    linear-gradient(165deg, hsl(226 40% 9%) 0%, hsl(224 38% 8%) 50%, hsl(226 36% 10%) 100%);
+  color: hsl(var(--foreground));
 }
 
+/* Faqat login. Filter/blur yo‘q — GPU qotishini oldini olish. */
 .app-autumn-bg {
   position: absolute;
-  inset: -12px;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   background-color: #c8d9ea;
   background-image:
     linear-gradient(
       180deg,
-      rgba(245, 250, 255, 0.58) 0%,
-      rgba(236, 245, 252, 0.52) 40%,
-      rgba(228, 238, 248, 0.62) 100%
+      rgba(245, 250, 255, 0.42) 0%,
+      rgba(236, 245, 252, 0.36) 40%,
+      rgba(228, 238, 248, 0.48) 100%
     ),
-    url('/qish.png');
+    url('/fonR2.png');
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;
-  /* Fon ozgina blur — yozuvlar ustida aniqroq */
-  filter: blur(3px) saturate(0.95) brightness(1.02);
+  filter: none;
+  transform: translateZ(0);
+  will-change: auto;
 }
 
-/* Header + bannerlar: mobil/iPhone da hiralik bo‘lmasin — qalinroq fon */
+/* Header — solid korporativ */
 .app-autumn-chrome {
-  background: rgb(255 255 255 / 0.92);
-  border-bottom: 1px solid rgb(226 232 240 / 0.9);
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  /* Sidebar bilan tutashganda chiziq/kesilish bo‘lmasin */
   margin-left: -1px;
   padding-left: calc(0.75rem + 1px);
+  color: hsl(var(--foreground));
 }
 
 .dark .app-autumn-chrome {
-  background: rgb(12 14 28 / 0.94);
-  border-bottom-color: rgb(196 181 253 / 0.18);
-  color: rgb(248 250 252);
+  background: hsl(var(--card));
+  border-bottom-color: hsl(var(--border));
+  color: hsl(var(--foreground));
 }
 
 .dark .app-autumn-chrome .text-muted-foreground {
-  color: rgb(186 198 214) !important;
+  color: hsl(var(--muted-foreground)) !important;
 }
 
-/* Faqat katta ekranda yengil blur (iPhone blur hiralik bermasin) */
 @media (min-width: 768px) {
   .app-autumn-chrome {
-    background: rgb(255 255 255 / 0.72);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: hsl(var(--card));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .dark .app-autumn-chrome {
-    background: rgb(12 14 28 / 0.78);
+    background: hsl(var(--card));
   }
 }
 
-/* Barcha oq / card / muted joylar — shisha (qish fon bilinadi) */
+/* Faqat kartalar oq/ko‘tarilgan — fon (bg-background) bilan bir xil qilinmaydi */
 .app-glass-card,
 .app-autumn-stage .bg-card,
-.app-autumn-stage .bg-background,
-.app-autumn-stage .bg-muted,
-.app-autumn-stage .bg-secondary,
-.app-autumn-stage .bg-accent,
 .app-autumn-stage .bg-card\/90,
 .app-autumn-stage .bg-card\/80,
 .app-autumn-stage .bg-card\/70,
 .app-autumn-stage .bg-card\/60,
-.app-autumn-stage .bg-background\/90,
-.app-autumn-stage .bg-background\/80,
-.app-autumn-stage .bg-muted\/60,
-.app-autumn-stage .bg-muted\/50,
-.app-autumn-stage .bg-muted\/40,
-.app-autumn-stage .bg-muted\/25,
 .app-autumn-stage .bg-white,
 .app-autumn-stage .bg-white\/90,
 .app-autumn-stage .bg-white\/95,
 .app-autumn-stage .bg-white\/80,
-.app-autumn-stage .bg-white\/70,
-.app-autumn-stage .bg-slate-50,
-.app-autumn-stage .bg-slate-100 {
-  background-color: rgb(255 255 255 / 0.82) !important;
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+.app-autumn-stage .bg-white\/70 {
+  background-color: hsl(0 0% 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: hsl(214 22% 82%) !important;
   box-shadow:
-    0 10px 28px -16px rgb(15 23 42 / 0.28),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.75);
-  color: rgb(15 23 42);
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 8px 24px -12px rgb(15 23 42 / 0.14);
+  color: hsl(var(--card-foreground));
 }
 
-/* Pastel gradient panellar — o‘qiladigan shisha */
+.app-autumn-stage .bg-muted,
+.app-autumn-stage .bg-secondary,
+.app-autumn-stage .bg-accent,
+.app-autumn-stage .bg-muted\/60,
+.app-autumn-stage .bg-muted\/50,
+.app-autumn-stage .bg-muted\/40,
+.app-autumn-stage .bg-muted\/25,
+.app-autumn-stage .bg-slate-50,
+.app-autumn-stage .bg-slate-100 {
+  background-color: hsl(214 24% 91%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: hsl(var(--foreground));
+}
+
 .app-autumn-stage .rounded-3xl.bg-gradient-to-br:not(.text-white):not(.hero-dark),
 .app-autumn-stage .rounded-2xl.bg-gradient-to-br:not(.text-white):not(.hero-dark),
 .app-autumn-stage section.bg-gradient-to-br:not(.text-white):not(.hero-dark) {
   background-image: none !important;
-  background-color: rgb(255 255 255 / 0.8) !important;
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  border-color: rgb(148 163 184 / 0.35) !important;
-  box-shadow:
-    0 12px 32px -18px rgb(15 23 42 / 0.28),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.7);
+  background-color: hsl(var(--card)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: hsl(var(--border)) !important;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
+  color: hsl(var(--card-foreground));
 }
 
 .app-autumn-stage .analytics-panel,
 .app-autumn-stage .analytics-kpi,
 .app-autumn-stage .analytics-segment,
 .app-autumn-stage .analytics-toolbar-group {
-  background-color: rgb(255 255 255 / 0.84) !important;
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  background-color: hsl(var(--card)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
-/* Input / textarea — o‘qilishi uchun quyuqroq */
 .app-autumn-stage input:not([type='checkbox']):not([type='radio']),
 .app-autumn-stage textarea,
 .app-autumn-stage select {
-  background-color: rgb(255 255 255 / 0.92) !important;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: hsl(var(--background)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: hsl(var(--foreground)) !important;
+  border-color: hsl(var(--border)) !important;
 }
 
 .dark .app-glass-card,
 .dark .app-autumn-stage .bg-card,
-.dark .app-autumn-stage .bg-background,
-.dark .app-autumn-stage .bg-muted,
-.dark .app-autumn-stage .bg-secondary,
-.dark .app-autumn-stage .bg-accent,
 .dark .app-autumn-stage .bg-card\/90,
 .dark .app-autumn-stage .bg-card\/80,
 .dark .app-autumn-stage .bg-card\/70,
@@ -331,43 +321,47 @@
 .dark .app-autumn-stage .bg-slate-50,
 .dark .app-autumn-stage .bg-slate-100,
 .dark .app-autumn-stage .bg-slate-900 {
-  background-color: rgb(14 18 36 / 0.88) !important;
-  backdrop-filter: blur(14px) saturate(1.12);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
-  box-shadow:
-    0 10px 28px -16px rgb(0 0 0 / 0.55),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.08);
-  /* light-mode dagi qorong‘i matnni bekor qilish */
-  color: rgb(248 250 252) !important;
-  border-color: rgb(196 181 253 / 0.18);
+  background-color: hsl(224 38% 14%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 8px 28px -14px rgb(0 0 0 / 0.55);
+  color: hsl(var(--card-foreground)) !important;
+  border-color: hsl(217 28% 26%) !important;
+}
+
+.dark .app-autumn-stage .bg-muted,
+.dark .app-autumn-stage .bg-secondary,
+.dark .app-autumn-stage .bg-accent {
+  background-color: hsl(217 28% 16%) !important;
+  color: hsl(var(--foreground)) !important;
 }
 
 .dark .app-autumn-stage .rounded-3xl.bg-gradient-to-br:not(.text-white):not(.hero-dark),
 .dark .app-autumn-stage .rounded-2xl.bg-gradient-to-br:not(.text-white):not(.hero-dark),
 .dark .app-autumn-stage section.bg-gradient-to-br:not(.text-white):not(.hero-dark) {
   background-image: none !important;
-  background-color: rgb(14 18 36 / 0.86) !important;
-  backdrop-filter: blur(14px) saturate(1.12);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
-  border-color: rgb(196 181 253 / 0.2) !important;
-  color: rgb(248 250 252) !important;
+  background-color: hsl(var(--card)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: hsl(var(--border)) !important;
+  color: hsl(var(--card-foreground)) !important;
 }
 
 .dark .app-autumn-stage input:not([type='checkbox']):not([type='radio']),
 .dark .app-autumn-stage textarea,
 .dark .app-autumn-stage select {
-  background-color: rgb(18 22 42 / 0.94) !important;
-  color: rgb(248 250 252) !important;
-  border-color: rgb(196 181 253 / 0.28) !important;
+  background-color: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-color: hsl(var(--border)) !important;
 }
 
 .dark .app-autumn-stage .analytics-panel,
 .dark .app-autumn-stage .analytics-kpi,
 .dark .app-autumn-stage .analytics-segment,
 .dark .app-autumn-stage .analytics-toolbar-group {
-  background-color: rgb(14 18 36 / 0.86) !important;
-  color: rgb(248 250 252) !important;
-  border-color: rgb(196 181 253 / 0.2) !important;
+  background-color: hsl(var(--card)) !important;
+  color: hsl(var(--card-foreground)) !important;
+  border-color: hsl(var(--border)) !important;
 }
 
 /* Kechgi rejim: slate / muted matnlar aniqroq */
@@ -769,8 +763,8 @@
       rgba(10, 14, 32, 0.66) 45%,
       rgba(8, 10, 24, 0.78) 100%
     ),
-    url('/qish.png');
-  filter: blur(2.5px) saturate(0.95) brightness(0.78);
+    url('/fonR2.png');
+  filter: none;
 }
 
 .dark .app-autumn-flake {
@@ -778,10 +772,10 @@
   filter: brightness(1.25) drop-shadow(0 0 8px rgba(140, 200, 255, 0.55));
 }
 
-/* —— Mobil: qish fon / qor / qorbobo aniq va tiniq —— */
+/* —— Mobil: login qish foni (platformada yo‘q) —— */
 @media (max-width: 767.98px) {
-  .app-autumn-bg {
-    inset: -8px;
+  .login-winter .app-autumn-bg {
+    inset: 0;
     background-image:
       linear-gradient(
         180deg,
@@ -789,14 +783,13 @@
         rgba(236, 245, 252, 0.22) 45%,
         rgba(228, 238, 248, 0.34) 100%
       ),
-      url('/qish.png');
+      url('/fonR2.png');
     background-position: center center;
-    /* kam blur — fon tiniqroq */
-    filter: blur(1.2px) saturate(1.05) brightness(1.04);
-    -webkit-filter: blur(1.2px) saturate(1.05) brightness(1.04);
+    filter: none;
+    -webkit-filter: none;
   }
 
-  .dark .app-autumn-bg {
+  .dark .login-winter .app-autumn-bg {
     background-image:
       linear-gradient(
         165deg,
@@ -804,38 +797,30 @@
         rgba(8, 18, 34, 0.48) 45%,
         rgba(6, 12, 24, 0.6) 100%
       ),
-      url('/qish.png');
-    filter: blur(1.4px) saturate(0.95) brightness(0.85);
-    -webkit-filter: blur(1.4px) saturate(0.95) brightness(0.85);
+      url('/fonR2.png');
+    filter: none;
+    -webkit-filter: none;
   }
 
-  /* Kartalar: matn aniq, fon hali bilinadi */
   .app-glass-card,
   .app-autumn-stage .bg-card,
-  .app-autumn-stage .bg-background,
-  .app-autumn-stage .bg-muted,
-  .app-autumn-stage .bg-secondary,
   .app-autumn-stage .bg-white,
   .app-autumn-stage .bg-white\/90,
   .app-autumn-stage .bg-white\/95,
-  .app-autumn-stage .bg-slate-50,
-  .app-autumn-stage .bg-slate-100,
   .app-autumn-stage .analytics-panel,
   .app-autumn-stage .analytics-kpi {
-    background-color: rgb(255 255 255 / 0.9) !important;
-    backdrop-filter: blur(8px) saturate(1.05);
-    -webkit-backdrop-filter: blur(8px) saturate(1.05);
+    background-color: hsl(0 0% 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   .dark .app-glass-card,
   .dark .app-autumn-stage .bg-card,
-  .dark .app-autumn-stage .bg-background,
-  .dark .app-autumn-stage .bg-muted,
   .dark .app-autumn-stage .bg-white,
   .dark .app-autumn-stage .bg-slate-900 {
-    background-color: rgb(12 20 36 / 0.9) !important;
-    backdrop-filter: blur(8px) saturate(1.05);
-    -webkit-backdrop-filter: blur(8px) saturate(1.05);
+    background-color: hsl(224 38% 14%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   /* Qor — kattaroq, yorqinroq (kichik zoom emas) */

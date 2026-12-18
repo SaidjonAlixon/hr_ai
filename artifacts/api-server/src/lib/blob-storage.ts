@@ -3,7 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { get, put } from "@vercel/blob";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_BYTES = 10 * 1024 * 1024;
+export const HUJJATLAR_MAX_BYTES = 25 * 1024 * 1024;
 
 function isServerless() {
   return (
@@ -49,14 +50,18 @@ export async function storeUploadBuffer(opts: {
   fileName: string;
   mimeType: string;
   /** Disk/blob papka prefiksi — masalan scans */
-  folder?: "tasks" | "scans";
+  folder?: "tasks" | "scans" | "hujjatlar";
+  maxBytes?: number;
 }): Promise<{ url: string; key: string; size: number }> {
   const { buffer, fileName, mimeType, folder = "tasks" } = opts;
+  const limit =
+    opts.maxBytes ??
+    (folder === "hujjatlar" ? HUJJATLAR_MAX_BYTES : MAX_BYTES);
   if (!buffer.length) {
     throw new Error("Fayl bo'sh");
   }
-  if (buffer.length > MAX_BYTES) {
-    throw new Error("Fayl 10 MB dan katta");
+  if (buffer.length > limit) {
+    throw new Error(`Fayl ${Math.round(limit / (1024 * 1024))} MB dan katta`);
   }
 
   const key = makeUploadId(fileName, folder);
@@ -106,7 +111,11 @@ export async function readBlobUpload(pathname: string): Promise<{
   if (
     !pathname ||
     pathname.includes("..") ||
-    !(pathname.startsWith("tasks/") || pathname.startsWith("scans/"))
+    !(
+      pathname.startsWith("tasks/") ||
+      pathname.startsWith("scans/") ||
+      pathname.startsWith("hujjatlar/")
+    )
   ) {
     return null;
   }
@@ -187,7 +196,10 @@ export async function readLocalUpload(key: string): Promise<Buffer | null> {
 export async function deleteStoredUpload(key: string): Promise<void> {
   if (!key || key.includes("..")) return;
   const token = blobToken();
-  if (token && (key.startsWith("tasks/") || key.startsWith("scans/"))) {
+  if (
+    token &&
+    (key.startsWith("tasks/") || key.startsWith("scans/") || key.startsWith("hujjatlar/"))
+  ) {
     try {
       const { del } = await import("@vercel/blob");
       await del(key, { token });
@@ -226,5 +238,3 @@ export function attachmentKind(mimeType: string): AttachmentKind {
 export function contentHash(buffer: Buffer) {
   return createHash("sha1").update(buffer).digest("hex").slice(0, 12);
 }
-
-export { MAX_BYTES };

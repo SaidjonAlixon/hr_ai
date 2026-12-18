@@ -40,6 +40,12 @@ const VazifalarPage = lazyPage('/vazifalar', () => import('./pages/vazifalar/ind
 const VazifalarTahlilPage = lazyPage('/vazifalar/tahlil', () => import('./pages/vazifalar/tahlil'));
 const EslatmalarPage = lazyPage('/eslatmalar', () => import('./pages/eslatmalar/index'));
 const SovgaPage = lazyPage('/sovga', () => import('./pages/sovga/index'));
+const HujjatlarPage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/index'));
+const HujjatlarSectionPage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/section'));
+const HujjatlarFolderPage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/folder'));
+const HujjatlarPermissionsPage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/permissions'));
+const HujjatlarManagePage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/manage'));
+const HujjatlarAuditPage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/audit'));
 const KirishPage = lazyPage('/kirish', () => import('./pages/kirish/index'));
 const DarsliklarPage = lazyPage('/darsliklar', () => import('./pages/darsliklar/index'));
 const AtestatsiyaPage = lazyPage('/atestatsiya', () => import('./pages/atestatsiya/index'));
@@ -329,6 +335,12 @@ function Router() {
       <ProtectedRoute path="/vazifalar" component={VazifalarPage} />
       <ProtectedRoute path="/eslatmalar" component={EslatmalarPage} />
       <ProtectedRoute path="/sovga" component={SovgaPage} />
+      <ProtectedRoute path="/hujjatlar/ruxsatlar" component={HujjatlarPermissionsPage} />
+      <ProtectedRoute path="/hujjatlar/boshqaruv" component={HujjatlarManagePage} />
+      <ProtectedRoute path="/hujjatlar/audit" component={HujjatlarAuditPage} />
+      <ProtectedRoute path="/hujjatlar/papka/:id" component={HujjatlarFolderPage} />
+      <ProtectedRoute path="/hujjatlar/:slug" component={HujjatlarSectionPage} />
+      <ProtectedRoute path="/hujjatlar" component={HujjatlarPage} />
       <Route path="/chat">
         <Redirect to="/dashboard" />
       </Route>

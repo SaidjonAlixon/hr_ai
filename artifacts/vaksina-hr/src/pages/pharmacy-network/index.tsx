@@ -3027,9 +3027,9 @@ const openEditor = (person: Employee, e?: React.MouseEvent) => {
               <span className="font-semibold">{transferTarget?.name}</span> boshqa koordinatorga o‘tadi.
               Filial nomi, raqami, GPS, xodimlar, smena, login va davomat o‘zgarmaydi.
             </p>
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
               Hozirgi koordinator:{" "}
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-foreground">
                 {coordinators.find((c) => c.id === transferTarget?.reportsToId)?.fullName || "Koordinatorsiz"}
               </span>
             </p>

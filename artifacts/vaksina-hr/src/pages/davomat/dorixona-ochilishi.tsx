@@ -296,13 +296,13 @@ export default function DorixonaOchilishiPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Davomat</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#0f2744]">Dorixona ochilishi</h1>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0f2744] dark:text-white">Dorixona ochilishi</h1>
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500 dark:text-slate-300">
             Birinchi xodim «Keldim» qilgan vaqt — ochildi. Oxirgi xodim ketganda — yopildi. SB yozgan vaqt alohida fakt, izoh bilan.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-2xl bg-slate-100 p-1">
+          <div className="inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
             {(["kun", "hafta", "oy"] as Grain[]).map((key) => (
               <button
                 key={key}
@@ -310,7 +310,7 @@ export default function DorixonaOchilishiPage() {
                 onClick={() => setGrain(key)}
                 className={cn(
                   "h-10 rounded-xl px-4 text-sm font-semibold transition",
-                  grain === key ? "bg-[#0b3a5c] text-white shadow-sm" : "text-slate-600 hover:bg-white",
+                  grain === key ? "bg-[#0b3a5c] text-white shadow-sm" : "text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-white/10",
                 )}
               >
                 {key === "kun" ? "Kun" : key === "hafta" ? "Hafta" : "Oy"}
@@ -330,7 +330,7 @@ export default function DorixonaOchilishiPage() {
             type="button"
             disabled={exporting != null || loading}
             onClick={() => void exportNow("pdf")}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold text-[#0b3a5c] ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold text-[#0b3a5c] ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50 dark:bg-card dark:text-sky-300 dark:ring-white/10 dark:hover:bg-white/5"
           >
             <FileDown className="h-4 w-4" />
             {exporting === "pdf" ? "PDF…" : "PDF"}

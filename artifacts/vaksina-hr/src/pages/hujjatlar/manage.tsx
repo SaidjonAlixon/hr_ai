@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
-  ArrowLeft,
   FolderPlus,
   Layers,
   Pencil,
@@ -10,6 +9,8 @@ import {
   Folder,
   CheckCircle2,
   ListOrdered,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -29,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { HujjatBack, HujjatEmpty, HujjatKicker, HujjatSearch, HujjatShell } from "./ui";
 
 type SectionForm = { title: string; description: string; position: string };
 type FolderForm = {
@@ -70,8 +72,21 @@ export default function HujjatlarManagePage() {
   const [folderForm, setFolderForm] = useState<FolderForm>(emptyFolder);
   const [editingFolderId, setEditingFolderId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+  const [q, setQ] = useState("");
 
   const sections = sectionsQ.data?.sections ?? [];
+  const filteredSections = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return sections;
+    return sections.filter(
+      (x) =>
+        x.title.toLowerCase().includes(s) ||
+        x.folders.some(
+          (f) =>
+            f.title.toLowerCase().includes(s) || (f.description || "").toLowerCase().includes(s),
+        ),
+    );
+  }, [sections, q]);
 
   const folderOptions = useMemo(() => {
     const list: Array<{ id: number; label: string; sectionId: number }> = [];
@@ -209,120 +224,129 @@ export default function HujjatlarManagePage() {
     }
   }
 
+  function folderMatches(section: HujjatSection, folder: HujjatFolderCard, needle: string): boolean {
+    if (!needle) return true;
+    if (section.title.toLowerCase().includes(needle)) return true;
+    if (folder.title.toLowerCase().includes(needle)) return true;
+    if ((folder.description || "").toLowerCase().includes(needle)) return true;
+    return section.folders.some(
+      (child) =>
+        child.parentFolderId === folder.id && folderMatches(section, child, needle),
+    );
+  }
+
   function treeFolders(section: HujjatSection, parentId: number | null = null, depth = 0) {
+    const needle = q.trim().toLowerCase();
     return section.folders
       .filter((f) => (f.parentFolderId ?? null) === parentId)
+      .filter((f) => folderMatches(section, f, needle))
       .sort((a, b) => a.position - b.position || a.id - b.id)
-      .map((f) => (
-        <div key={f.id} className="space-y-1.5">
-          <div
-            className="flex flex-col gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-            style={{ marginLeft: Math.min(depth, 4) * 14 }}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Folder
-                  className={cn("h-4 w-4 shrink-0", HUJJAT_TONE[f.iconTone]?.icon || "text-teal-600")}
-                />
-                <p className="truncate font-medium text-foreground">{f.title}</p>
-                <span className="shrink-0 text-[10px] text-muted-foreground">
-                  {f.fileCount} fayl
-                  {(f.childCount || 0) > 0 ? ` · ${f.childCount} ichki` : ""}
-                </span>
+      .map((f) => {
+        const tone = HUJJAT_TONE[f.iconTone] || HUJJAT_TONE.teal;
+        return (
+          <div key={f.id} className="space-y-1.5">
+            <div
+              className="flex flex-col gap-2 rounded-2xl border border-border bg-muted px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              style={{ marginLeft: Math.min(depth, 4) * 14 }}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", tone.bg)}>
+                    <Folder className={cn("h-4 w-4 shrink-0", tone.icon)} />
+                  </span>
+                  <p className="truncate font-medium text-foreground">{f.title}</p>
+                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                    {f.fileCount} fayl
+                    {(f.childCount || 0) > 0 ? ` · ${f.childCount} ichki` : ""}
+                  </span>
+                </div>
+                {f.description ? (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{f.description}</p>
+                ) : null}
               </div>
-              {f.description ? (
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">{f.description}</p>
-              ) : null}
+              <div className="flex flex-wrap gap-1">
+                <Button asChild size="sm" variant="ghost" className="gap-1">
+                  <Link href={`/hujjatlar/papka/${f.id}`}>
+                    <Folder className="h-3.5 w-3.5" />
+                    Ochish
+                  </Link>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="gap-1"
+                  onClick={() => startNewFolder(section.id, f.id)}
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  Ichki papka
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1" onClick={() => startEditFolder(section, f)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                  Tahrir
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="gap-1"
+                  disabled={deleteFolder.isPending}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        `«${f.title}» va uning ichidagi barcha papka/fayllar o‘chirilsinmi?`,
+                      )
+                    ) {
+                      return;
+                    }
+                    try {
+                      await deleteFolder.mutateAsync(f.id);
+                      await sectionsQ.refetch();
+                      toast({ title: "Papka o‘chirildi" });
+                    } catch (err) {
+                      toast({
+                        title: "Xato",
+                        description: (err as Error).message,
+                        variant: "destructive",
+                      });
+                    }
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="gap-1"
-                onClick={() => startNewFolder(section.id, f.id)}
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-                Ichki papka
-              </Button>
-              <Button size="sm" variant="outline" className="gap-1" onClick={() => startEditFolder(section, f)}>
-                <Pencil className="h-3.5 w-3.5" />
-                Tahrir
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                className="gap-1"
-                disabled={deleteFolder.isPending}
-                onClick={async () => {
-                  if (
-                    !window.confirm(
-                      `«${f.title}» va uning ichidagi barcha papka/fayllar o‘chirilsinmi?`,
-                    )
-                  ) {
-                    return;
-                  }
-                  try {
-                    await deleteFolder.mutateAsync(f.id);
-                    toast({ title: "Papka o‘chirildi" });
-                  } catch (err) {
-                    toast({
-                      title: "Xato",
-                      description: (err as Error).message,
-                      variant: "destructive",
-                    });
-                  }
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
+            {treeFolders(section, f.id, depth + 1)}
           </div>
-          {treeFolders(section, f.id, depth + 1)}
-        </div>
-      ));
+        );
+      });
   }
 
   const showSectionForm = mode === "section" || editingSectionId != null;
   const showFolderForm = mode === "folder" || editingFolderId != null;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
-      <div className="flex items-start gap-3">
-        <Button asChild variant="ghost" size="icon" className="mt-0.5">
-          <Link href="/hujjatlar">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <div className="inline-flex items-center gap-2 text-teal-700 dark:text-teal-300">
-            <Layers className="h-5 w-5" />
-            <span className="text-xs font-bold uppercase tracking-wide">Boshqaruv</span>
+    <HujjatShell className="max-w-5xl">
+      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex items-start gap-3">
+          <HujjatBack href="/hujjatlar" />
+          <div>
+            <HujjatKicker>
+              <Layers className="h-3.5 w-3.5" />
+              Boshqaruv
+            </HujjatKicker>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Bo‘lim va papkalar</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Avval bo‘lim oching, keyin ichiga papka qo‘shing. Ichki papka kerak bo‘lsa — mavjud
+              papkadan «Ichki papka» ni bosing.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Bo‘lim va papkalar</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Avval bo‘lim oching, keyin ichiga papka qo‘shing. Ichki papka kerak bo‘lsa — mavjud
-            papkadan «Ichki papka» ni bosing.
-          </p>
         </div>
       </div>
 
       <ol className="grid gap-3 sm:grid-cols-3">
         {[
-          {
-            n: "1",
-            title: "Bo‘lim",
-            text: "Katta bo‘lim: Filiallar, Litsenziya, HR…",
-          },
-          {
-            n: "2",
-            title: "Papka",
-            text: "Bo‘lim ichida: Arendatorlar, Shartnomalar…",
-          },
-          {
-            n: "3",
-            title: "Ichki papka",
-            text: "Papka ichida yana papka (ixtiyoriy)",
-          },
+          { n: "1", title: "Bo‘lim", text: "Katta bo‘lim: Filiallar, Litsenziya, HR…" },
+          { n: "2", title: "Papka", text: "Bo‘lim ichida: Arendatorlar, Shartnomalar…" },
+          { n: "3", title: "Ichki papka", text: "Papka ichida yana papka (ixtiyoriy)" },
         ].map((s) => (
           <li
             key={s.n}
@@ -348,7 +372,7 @@ export default function HujjatlarManagePage() {
               setEditingSectionId(null);
               setSectionForm(emptySection);
             }}
-            className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-teal-500/50 hover:shadow-md"
+            className="flex items-start gap-3 rounded-3xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-teal-500/50 hover:shadow-md"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-600/15 text-teal-700 dark:text-teal-300">
               <Plus className="h-5 w-5" />
@@ -364,7 +388,7 @@ export default function HujjatlarManagePage() {
             type="button"
             onClick={() => startNewFolder(sections[0]?.id)}
             disabled={sections.length === 0}
-            className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-teal-500/50 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-start gap-3 rounded-3xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-teal-500/50 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-600/15 text-sky-700 dark:text-sky-300">
               <FolderPlus className="h-5 w-5" />
@@ -382,7 +406,7 @@ export default function HujjatlarManagePage() {
       ) : null}
 
       {showSectionForm ? (
-        <div className="rounded-2xl border border-teal-600/25 bg-card p-5 shadow-sm">
+        <div className="rounded-3xl border border-teal-600/25 bg-card p-5 shadow-sm">
           <div className="mb-4 flex items-start gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white">
               <Plus className="h-4 w-4" />
@@ -449,7 +473,7 @@ export default function HujjatlarManagePage() {
       ) : null}
 
       {showFolderForm ? (
-        <div className="rounded-2xl border border-sky-600/25 bg-card p-5 shadow-sm">
+        <div className="rounded-3xl border border-sky-600/25 bg-card p-5 shadow-sm">
           <div className="mb-4 flex items-start gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white">
               <FolderPlus className="h-4 w-4" />
@@ -577,23 +601,58 @@ export default function HujjatlarManagePage() {
         </div>
       ) : null}
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <HujjatSearch value={q} onChange={setQ} placeholder="Bo‘lim yoki papka qidirish…" />
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            className="gap-1.5"
+            onClick={() =>
+              setExpanded(Object.fromEntries(sections.map((s) => [s.id, true])))
+            }
+          >
+            <ChevronsUpDown className="h-4 w-4" />
+            Ochish
+          </Button>
+          <Button
+            variant="outline"
+            className="gap-1.5"
+            onClick={() =>
+              setExpanded(Object.fromEntries(sections.map((s) => [s.id, false])))
+            }
+          >
+            <ChevronsDownUp className="h-4 w-4" />
+            Yopish
+          </Button>
+        </div>
+      </div>
+
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-foreground">Mavjud struktura</h2>
-          <span className="text-xs text-muted-foreground">{sections.length} bo‘lim</span>
+          <span className="text-xs text-muted-foreground">
+            {filteredSections.length} / {sections.length} bo‘lim
+          </span>
         </div>
         {sectionsQ.isLoading ? (
           <p className="text-sm text-muted-foreground">Yuklanmoqda…</p>
-        ) : sections.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
-            Hali bo‘lim yo‘q. Yuqoridan «Yangi bo‘lim» ni bosing.
-          </div>
+        ) : filteredSections.length === 0 ? (
+          <HujjatEmpty
+            title={sections.length === 0 ? "Hali bo‘lim yo‘q" : "Qidiruv bo‘yicha topilmadi"}
+            hint={
+              sections.length === 0
+                ? "Yuqoridan «Yangi bo‘lim» ni bosing."
+                : "Boshqa nom yozib qayta urinib ko‘ring."
+            }
+          />
         ) : (
-          sections.map((s) => {
+          filteredSections.map((s) => {
             const open = expanded[s.id] ?? true;
             return (
-              <div key={s.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                <div className="flex flex-col gap-3 border-b border-border bg-muted/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div key={s.id} className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+                <div className="flex flex-col gap-3 border-b border-border bg-muted px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <button
                     type="button"
                     className="min-w-0 text-left"
@@ -607,6 +666,12 @@ export default function HujjatlarManagePage() {
                     </p>
                   </button>
                   <div className="flex flex-wrap gap-1">
+                    <Button asChild size="sm" variant="ghost" className="gap-1">
+                      <Link href={`/hujjatlar/${s.slug}`}>
+                        <Folder className="h-3.5 w-3.5" />
+                        Ko‘rish
+                      </Link>
+                    </Button>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -635,6 +700,7 @@ export default function HujjatlarManagePage() {
                         }
                         try {
                           await deleteSec.mutateAsync(s.id);
+                          await sectionsQ.refetch();
                           toast({ title: "Bo‘lim o‘chirildi" });
                         } catch (err) {
                           toast({
@@ -665,6 +731,6 @@ export default function HujjatlarManagePage() {
           })
         )}
       </div>
-    </div>
+    </HujjatShell>
   );
 }

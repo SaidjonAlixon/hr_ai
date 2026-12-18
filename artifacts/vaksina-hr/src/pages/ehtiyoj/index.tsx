@@ -167,7 +167,7 @@ function Stepper({ n }: { n: BranchNeed }) {
 function DetailTimeline({ n }: { n: BranchNeed }) {
   const steps = stepsOf(n);
   return (
-    <dl className="grid gap-x-4 gap-y-1.5 rounded-lg bg-slate-50 px-3 py-2.5 text-xs sm:grid-cols-[150px_1fr]">
+    <dl className="grid gap-x-4 gap-y-1.5 rounded-lg bg-muted px-3 py-2.5 text-xs text-foreground sm:grid-cols-[150px_1fr]">
       {steps.map((s) => (
         <React.Fragment key={s.key}>
           <dt className={cn('font-medium', s.at ? 'text-slate-700' : 'text-slate-400')}>{s.label}</dt>
@@ -535,9 +535,9 @@ export default function EhtiyojPage() {
             <DialogDescription>Ijrochini tanlang — vazifa uning Topshiriqlar bo‘limiga tushadi.</DialogDescription>
           </DialogHeader>
           {confirmTarget ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-              <p className="text-sm font-semibold text-[#0f2744]">{needLabel(confirmTarget.needType)}</p>
-              <p className="mt-0.5 text-xs text-slate-500">
+            <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+              <p className="text-sm font-semibold text-foreground">{needLabel(confirmTarget.needType)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {displayBranchName(confirmTarget.branchLocation) || 'Filial'}
                 {confirmTarget.managerName ? ` · ${confirmTarget.managerName}` : ''}
               </p>
@@ -780,7 +780,7 @@ function NeedCard({
         </div>
       </div>
 
-      {n.note ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{n.note}</p> : null}
+      {n.note ? <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-sm text-foreground">{n.note}</p> : null}
 
       <div className="mt-4 overflow-x-auto pb-1">
         <div className="min-w-[420px]">

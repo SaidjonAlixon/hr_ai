@@ -2608,36 +2608,44 @@ CREATE INDEX IF NOT EXISTS document_access_logs_user_idx ON document_access_logs
 CREATE INDEX IF NOT EXISTS document_access_logs_created_idx ON document_access_logs (created_at);
 `;
 
-export async function ensureHujjatlarSchema(): Promise<void> {
+let hujjatlarSchemaReady: Promise<void> | null = null;
+
+async function ensureHujjatlarSchemaOnce(): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query(HUJJATLAR_SQL);
-    // Seed katalog
-    const { HUJJATLAR_CATALOG } = await import("./hujjatlar-catalog");
-    for (const section of HUJJATLAR_CATALOG) {
-      // Seed faqat yangi yozuv qo‘shadi — admin tahrirlarini qayta yozmaydi
-      const sec = await client.query<{ id: number }>(
-        `INSERT INTO document_sections (slug, title, description, position)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (slug) DO UPDATE SET slug = document_sections.slug
-         RETURNING id`,
-        [section.slug, section.title, section.description, section.position],
-      );
-      const sectionId = sec.rows[0]!.id;
-      for (const folder of section.folders) {
-        await client.query(
-          `INSERT INTO document_folders (section_id, slug, title, description, icon_tone, position)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (section_id, slug) DO NOTHING`,
-          [
-            sectionId,
-            folder.slug,
-            folder.title,
-            folder.description,
-            folder.iconTone,
-            folder.position,
-          ],
+    // Katalog faqat birinchi o‘rnatishda — o‘chirilgan papka/bo‘lim qayta paydo bo‘lmasin
+    const existing = await client.query<{ n: string }>(
+      `SELECT COUNT(*)::text AS n FROM document_sections`,
+    );
+    const sectionCount = Number(existing.rows[0]?.n || 0);
+    if (sectionCount === 0) {
+      const { HUJJATLAR_CATALOG } = await import("./hujjatlar-catalog");
+      for (const section of HUJJATLAR_CATALOG) {
+        const sec = await client.query<{ id: number }>(
+          `INSERT INTO document_sections (slug, title, description, position)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (slug) DO NOTHING
+           RETURNING id`,
+          [section.slug, section.title, section.description, section.position],
         );
+        const sectionId = sec.rows[0]?.id;
+        if (!sectionId) continue;
+        for (const folder of section.folders) {
+          await client.query(
+            `INSERT INTO document_folders (section_id, slug, title, description, icon_tone, position)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (section_id, slug) DO NOTHING`,
+            [
+              sectionId,
+              folder.slug,
+              folder.title,
+              folder.description,
+              folder.iconTone,
+              folder.position,
+            ],
+          );
+        }
       }
     }
     logger.info("Hujjatlar schema ensured");
@@ -2647,4 +2655,14 @@ export async function ensureHujjatlarSchema(): Promise<void> {
   } finally {
     client.release();
   }
+}
+
+export async function ensureHujjatlarSchema(): Promise<void> {
+  if (!hujjatlarSchemaReady) {
+    hujjatlarSchemaReady = ensureHujjatlarSchemaOnce().catch((err) => {
+      hujjatlarSchemaReady = null;
+      throw err;
+    });
+  }
+  return hujjatlarSchemaReady;
 }

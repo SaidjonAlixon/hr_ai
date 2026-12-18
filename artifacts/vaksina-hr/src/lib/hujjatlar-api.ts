@@ -143,10 +143,12 @@ export function useHujjatFolder(folderId: number | null, enabled = true) {
 }
 
 function invalidateHujjatCatalog(qc: ReturnType<typeof useQueryClient>) {
-  void qc.invalidateQueries({ queryKey: ["hujjatlar-sections"] });
-  void qc.invalidateQueries({ queryKey: ["hujjatlar-folder"] });
-  void qc.invalidateQueries({ queryKey: ["hujjatlar-permissions"] });
-  void qc.invalidateQueries({ queryKey: ["hujjatlar-audit"] });
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ["hujjatlar-sections"] }),
+    qc.invalidateQueries({ queryKey: ["hujjatlar-folder"] }),
+    qc.invalidateQueries({ queryKey: ["hujjatlar-permissions"] }),
+    qc.invalidateQueries({ queryKey: ["hujjatlar-audit"] }),
+  ]);
 }
 
 export function useCreateHujjatSection() {
@@ -318,10 +320,13 @@ export function useUploadHujjatFile(folderId: number) {
       if (!res.ok) throw new Error((data as { error?: string }).error || "Yuklanmadi");
       return data as { ok: boolean; file: HujjatFile };
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["hujjatlar-folder", folderId] });
-      void qc.invalidateQueries({ queryKey: ["hujjatlar-sections"] });
-      void qc.invalidateQueries({ queryKey: ["hujjatlar-audit"] });
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["hujjatlar-folder", folderId] }),
+        qc.refetchQueries({ queryKey: ["hujjatlar-folder", folderId] }),
+        qc.invalidateQueries({ queryKey: ["hujjatlar-sections"] }),
+        qc.invalidateQueries({ queryKey: ["hujjatlar-audit"] }),
+      ]);
     },
   });
 }
@@ -452,37 +457,43 @@ export function useHujjatAudit(enabled = true, fileId?: number | null) {
 
 export const HUJJAT_TONE: Record<
   string,
-  { bg: string; icon: string; ring: string }
+  { bg: string; icon: string; ring: string; banner: string }
 > = {
   blue: {
     bg: "bg-sky-500/15 dark:bg-sky-500/20",
     icon: "text-sky-600 dark:text-sky-300",
     ring: "ring-sky-500/30",
+    banner: "from-sky-500/20 via-sky-400/10 to-transparent",
   },
   rose: {
     bg: "bg-rose-500/15 dark:bg-rose-500/20",
     icon: "text-rose-600 dark:text-rose-300",
     ring: "ring-rose-500/30",
+    banner: "from-rose-500/20 via-rose-400/10 to-transparent",
   },
   green: {
     bg: "bg-emerald-500/15 dark:bg-emerald-500/20",
     icon: "text-emerald-600 dark:text-emerald-300",
     ring: "ring-emerald-500/30",
+    banner: "from-emerald-500/20 via-emerald-400/10 to-transparent",
   },
   purple: {
     bg: "bg-violet-500/15 dark:bg-violet-500/20",
     icon: "text-violet-600 dark:text-violet-300",
     ring: "ring-violet-500/30",
+    banner: "from-violet-500/20 via-violet-400/10 to-transparent",
   },
   orange: {
     bg: "bg-orange-500/15 dark:bg-orange-500/20",
     icon: "text-orange-600 dark:text-orange-300",
     ring: "ring-orange-500/30",
+    banner: "from-orange-500/20 via-orange-400/10 to-transparent",
   },
   teal: {
     bg: "bg-teal-500/15 dark:bg-teal-500/20",
     icon: "text-teal-700 dark:text-teal-300",
     ring: "ring-teal-500/30",
+    banner: "from-teal-500/20 via-teal-400/10 to-transparent",
   },
 };
 

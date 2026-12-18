@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ArrowLeft, KeyRound, ShieldOff, Search, Check, X } from "lucide-react";
+import { KeyRound, ShieldOff, Search, Check, X, Eye, Upload, Download } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useHujjatAccess,
@@ -13,6 +13,7 @@ import { userRoleLabel } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { CapPills, HujjatBack, HujjatEmpty, HujjatKicker, HujjatSearch, HujjatShell } from "./ui";
 
 const DAY_PRESETS = [
   { label: "1 kun", days: 1 },
@@ -84,6 +85,8 @@ export default function HujjatlarPermissionsPage() {
   const [note, setNote] = useState("");
   const [userQ, setUserQ] = useState("");
   const deferredQ = useDeferredValue(userQ);
+  const [grantQ, setGrantQ] = useState("");
+  const [grantStatus, setGrantStatus] = useState<"all" | "active" | "expired">("all");
 
   const folders = useMemo(() => {
     if (sectionId === "all") return [];
@@ -112,6 +115,23 @@ export default function HujjatlarPermissionsPage() {
     [permQ.data?.users, userId],
   );
 
+  const grants = permQ.data?.grants ?? [];
+  const filteredGrants = useMemo(() => {
+    const q = grantQ.trim().toLowerCase();
+    return grants.filter((g) => {
+      if (grantStatus === "active" && g.status !== "active") return false;
+      if (grantStatus === "expired" && g.status === "active") return false;
+      if (!q) return true;
+      return (
+        (g.userName || "").toLowerCase().includes(q) ||
+        (g.userLogin || "").toLowerCase().includes(q) ||
+        (g.sectionTitle || "").toLowerCase().includes(q) ||
+        (g.folderTitle || "").toLowerCase().includes(q) ||
+        (userRoleLabel(g.userRole) || "").toLowerCase().includes(q)
+      );
+    });
+  }, [grants, grantQ, grantStatus]);
+
   if (accessQ.isLoading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
@@ -138,12 +158,16 @@ export default function HujjatlarPermissionsPage() {
       toast({ title: "Xodimni tanlang", variant: "destructive" });
       return;
     }
+    if (!canView && !canUpload && !canDownload) {
+      toast({ title: "Kamida bitta huquqni belgilang", variant: "destructive" });
+      return;
+    }
     try {
       await createM.mutateAsync({
         userId: Number(userId),
         sectionId: sectionId === "all" ? null : Number(sectionId),
         folderId: folderId === "all" ? null : Number(folderId),
-        canView,
+        canView: canView || canUpload || canDownload,
         canUpload,
         canDownload,
         days,
@@ -163,30 +187,36 @@ export default function HujjatlarPermissionsPage() {
     }
   }
 
-  const grants = permQ.data?.grants ?? [];
+  const activeCount = grants.filter((g) => g.status === "active").length;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-6 sm:px-6">
-      <div className="flex items-start gap-3">
-        <Button asChild variant="ghost" size="icon" className="mt-0.5">
-          <Link href="/hujjatlar">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div>
-          <div className="inline-flex items-center gap-2 text-teal-700 dark:text-teal-300">
-            <KeyRound className="h-5 w-5" />
-            <span className="text-xs font-bold uppercase tracking-wide">Ruxsat berish</span>
+    <HujjatShell className="max-w-5xl">
+      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex items-start gap-3">
+          <HujjatBack href="/hujjatlar" />
+          <div>
+            <HujjatKicker>
+              <KeyRound className="h-3.5 w-3.5" />
+              Ruxsat berish
+            </HujjatKicker>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Hujjatlar ruxsatlari</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Bo‘lim yoki papka bo‘yicha ko‘rish / yuklash / yuklab olish. Muddatli yoki cheksiz.
+              Ruxsat olgan xodim hech narsani o‘chira olmaydi.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
+                {activeCount} faol
+              </span>
+              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
+                {grants.length} jami
+              </span>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Hujjatlar ruxsatlari</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Bo‘lim yoki papka bo‘yicha ko‘rish / yuklash / yuklab olish. Muddatli yoki cheksiz.
-            Ruxsat olgan xodim hech narsani o‘chira olmaydi.
-          </p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
         <h2 className="mb-4 text-sm font-semibold text-foreground">Yangi ruxsat</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-3 sm:col-span-2">
@@ -246,9 +276,7 @@ export default function HujjatlarPermissionsPage() {
                           onClick={() => setUserId(u.id)}
                           className={cn(
                             "flex w-full items-center gap-3 px-3 py-2.5 text-left transition",
-                            active
-                              ? "bg-teal-500/15"
-                              : "hover:bg-muted/60",
+                            active ? "bg-teal-500/15" : "hover:bg-muted/60",
                           )}
                         >
                           <StaffAvatar userId={u.id} name={u.fullName} login={u.login} size="sm" />
@@ -273,10 +301,6 @@ export default function HujjatlarPermissionsPage() {
                 </ul>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Ro‘yxatda rasm, ism-familiya, lavozim va login ko‘rinadi. Qidiruv kiritganda natija darhol
-              yangilanadi.
-            </p>
           </div>
 
           <label className="space-y-1.5 text-sm">
@@ -323,11 +347,11 @@ export default function HujjatlarPermissionsPage() {
             <div className="flex flex-wrap gap-3">
               {(
                 [
-                  ["canView", canView, setCanView, "Faqat ko‘rish"],
-                  ["canUpload", canUpload, setCanUpload, "Yuklash"],
-                  ["canDownload", canDownload, setCanDownload, "Yuklab olish"],
+                  ["canView", canView, setCanView, "Ko‘rish", Eye],
+                  ["canUpload", canUpload, setCanUpload, "Yuklash", Upload],
+                  ["canDownload", canDownload, setCanDownload, "Yuklab olish", Download],
                 ] as const
-              ).map(([key, val, set, label]) => (
+              ).map(([key, val, set, label, Icon]) => (
                 <label
                   key={key}
                   className={cn(
@@ -340,12 +364,23 @@ export default function HujjatlarPermissionsPage() {
                   <input
                     type="checkbox"
                     checked={val}
-                    onChange={(e) => set(e.target.checked)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      set(next);
+                      if (key !== "canView" && next) setCanView(true);
+                    }}
                     className="accent-teal-700"
                   />
+                  <Icon className="h-4 w-4" />
                   {label}
                 </label>
               ))}
+            </div>
+            <div className="pt-1">
+              <CapPills
+                caps={{ canView: true, canUpload, canDownload }}
+                size="md"
+              />
             </div>
           </div>
 
@@ -393,20 +428,57 @@ export default function HujjatlarPermissionsPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="space-y-3">
+        <HujjatSearch
+          value={grantQ}
+          onChange={setGrantQ}
+          placeholder="Ruxsatlar: xodim, bo‘lim yoki papka…"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ["all", "Barchasi"],
+              ["active", "Faol"],
+              ["expired", "Tugagan"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setGrantStatus(id)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-semibold transition",
+                grantStatus === id
+                  ? "border-teal-600 bg-teal-700 text-white"
+                  : "border-border bg-card text-foreground hover:border-teal-500/40",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
         <div className="border-b border-border/50 px-4 py-3 text-sm font-semibold text-foreground">
-          Berilgan ruxsatlar · {grants.length}
+          Berilgan ruxsatlar · {filteredGrants.length}
+          {filteredGrants.length !== grants.length ? (
+            <span className="font-normal text-muted-foreground"> / {grants.length}</span>
+          ) : null}
         </div>
         {permQ.isLoading ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">Yuklanmoqda…</div>
-        ) : grants.length === 0 ? (
-          <div className="px-4 py-10 text-center text-sm text-muted-foreground">Hali ruxsat yo‘q</div>
+        ) : filteredGrants.length === 0 ? (
+          <HujjatEmpty
+            title={grants.length === 0 ? "Hali ruxsat yo‘q" : "Mos ruxsat topilmadi"}
+            hint={grants.length === 0 ? "Yuqoridan yangi ruxsat bering." : "Qidiruv yoki filtrni o‘zgartiring."}
+          />
         ) : (
           <ul className="divide-y divide-border/40">
-            {grants.map((g) => (
+            {filteredGrants.map((g) => (
               <li
                 key={g.id}
-                className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <StaffAvatar
@@ -425,15 +497,14 @@ export default function HujjatlarPermissionsPage() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {g.folderTitle || g.sectionTitle || "Barcha hujjatlar"}
-                      {" · "}
-                      {[
-                        g.canView ? "ko‘rish" : null,
-                        g.canUpload ? "yuklash" : null,
-                        g.canDownload ? "yuklab olish" : null,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
                     </p>
+                    <CapPills
+                      caps={{
+                        canView: g.canView,
+                        canUpload: g.canUpload,
+                        canDownload: g.canDownload,
+                      }}
+                    />
                     <p className="text-[11px] text-muted-foreground">
                       <span
                         className={cn(
@@ -443,7 +514,7 @@ export default function HujjatlarPermissionsPage() {
                             : "bg-muted text-muted-foreground",
                         )}
                       >
-                        {g.status}
+                        {g.status === "active" ? "faol" : g.status}
                       </span>
                       {g.validUntil ? `${formatHujjatDate(g.validUntil)} gacha` : "cheksiz"}
                       {" · "}
@@ -458,6 +529,7 @@ export default function HujjatlarPermissionsPage() {
                     className="gap-1.5 text-rose-600 dark:text-rose-400"
                     disabled={revokeM.isPending}
                     onClick={async () => {
+                      if (!window.confirm("Bu ruxsat bekor qilinsinmi?")) return;
                       try {
                         await revokeM.mutateAsync(g.id);
                         toast({ title: "Ruxsat bekor qilindi" });
@@ -481,6 +553,6 @@ export default function HujjatlarPermissionsPage() {
           </ul>
         )}
       </div>
-    </div>
+    </HujjatShell>
   );
 }

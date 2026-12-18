@@ -1,7 +1,6 @@
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
 import {
-  ArrowLeft,
   Upload,
   Eye,
   Download,
@@ -33,14 +32,24 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { CapPills, HujjatBack, HujjatEmpty, HujjatShell } from "./ui";
 
 const ACCEPT =
   ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function suggestLatinName(fileName: string) {
   const base = fileName.replace(/\.[^.]+$/, "");
-  const cleaned = filterLatinInput(base).trim();
-  return cleaned || "";
+  const cleaned = filterLatinInput(base).replace(/\s+/g, " ").trim();
+  if (cleaned.length >= 2) return cleaned.slice(0, 120);
+  return "Document";
+}
+
+function extTone(ext: string) {
+  if (ext === "pdf") return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
+  if (["png", "jpg", "jpeg", "webp"].includes(ext)) return "bg-sky-500/15 text-sky-700 dark:text-sky-300";
+  if (["xls", "xlsx", "csv"].includes(ext)) return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+  if (["doc", "docx"].includes(ext)) return "bg-violet-500/15 text-violet-700 dark:text-violet-300";
+  return "bg-muted text-muted-foreground";
 }
 
 function FileActivityPanel({
@@ -55,7 +64,7 @@ function FileActivityPanel({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-4">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">
@@ -77,7 +86,7 @@ function FileActivityPanel({
             </p>
           ) : data ? (
             <>
-              <section className="rounded-xl border border-border bg-muted/40 p-3">
+              <section className="rounded-2xl border border-border bg-muted p-3">
                 <p className="text-xs font-semibold uppercase text-muted-foreground">Yuklagan</p>
                 <p className="mt-1 font-semibold text-foreground">
                   {data.file.uploadedByName || "—"}
@@ -91,8 +100,11 @@ function FileActivityPanel({
               </section>
 
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-border bg-background p-3">
-                  <p className="text-[11px] font-semibold uppercase text-muted-foreground">Ko‘rishlar</p>
+                <div className="rounded-2xl border border-border bg-background p-3">
+                  <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase text-muted-foreground">
+                    <Eye className="h-3.5 w-3.5" />
+                    Ko‘rishlar
+                  </p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                     {data.stats.viewCount}
                   </p>
@@ -100,8 +112,9 @@ function FileActivityPanel({
                     {data.stats.uniqueViewers} kishi
                   </p>
                 </div>
-                <div className="rounded-xl border border-border bg-background p-3">
-                  <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+                <div className="rounded-2xl border border-border bg-background p-3">
+                  <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase text-muted-foreground">
+                    <Download className="h-3.5 w-3.5" />
                     Yuklab olishlar
                   </p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
@@ -121,7 +134,7 @@ function FileActivityPanel({
                 {data.viewers.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Hali hech kim ko‘rmagan</p>
                 ) : (
-                  <ul className="divide-y divide-border rounded-xl border border-border">
+                  <ul className="divide-y divide-border rounded-2xl border border-border">
                     {data.viewers.map((v) => (
                       <li key={`v-${v.userId}`} className="flex items-center justify-between gap-2 px-3 py-2">
                         <div className="min-w-0">
@@ -149,7 +162,7 @@ function FileActivityPanel({
                 {data.downloaders.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Hali yuklab olinmagan</p>
                 ) : (
-                  <ul className="divide-y divide-border rounded-xl border border-border">
+                  <ul className="divide-y divide-border rounded-2xl border border-border">
                     {data.downloaders.map((v) => (
                       <li key={`d-${v.userId}`} className="flex items-center justify-between gap-2 px-3 py-2">
                         <div className="min-w-0">
@@ -177,11 +190,11 @@ function FileActivityPanel({
                 {data.recent.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Harakat yo‘q</p>
                 ) : (
-                  <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-border p-2">
+                  <ul className="max-h-48 space-y-1.5 overflow-y-auto rounded-2xl border border-border p-2">
                     {data.recent.map((r) => (
                       <li
                         key={r.id}
-                        className="flex items-start justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs"
+                        className="flex items-start justify-between gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-xs"
                       >
                         <div className="min-w-0">
                           <span className="font-semibold text-foreground">
@@ -250,7 +263,7 @@ export default function HujjatlarFolderPage() {
     setDisplayName(suggestLatinName(file.name));
   }
 
-  function queuePending() {
+  function closeNameDialog() {
     setPendingFile(null);
     setDisplayName("");
     if (inputRef.current) inputRef.current.value = "";
@@ -282,11 +295,12 @@ export default function HujjatlarFolderPage() {
     }
     try {
       const res = await uploadM.mutateAsync({ file: pendingFile, displayName: name });
+      await folderQ.refetch();
       toast({
         title: "Yuklandi",
         description: res.file?.originalName || name,
       });
-      voidPending();
+      closeNameDialog();
     } catch (err) {
       toast({
         title: "Yuklanmadi",
@@ -299,6 +313,7 @@ export default function HujjatlarFolderPage() {
   async function onDownload(fileId: number, name: string, format: "original" | "png" = "original") {
     try {
       await downloadHujjatFile(fileId, name, format);
+      toast({ title: "Yuklab olindi", description: name });
     } catch (err) {
       toast({
         title: "Yuklab bo‘lmadi",
@@ -349,45 +364,80 @@ export default function HujjatlarFolderPage() {
   }
 
   const tone = HUJJAT_TONE[data.folder.iconTone] || HUJJAT_TONE.blue;
-  const backHref = data.section ? `/hujjatlar/${data.section.slug}` : "/hujjatlar";
+  const backHref = data.folder.parentFolderId
+    ? `/hujjatlar/papka/${data.folder.parentFolderId}`
+    : data.section
+      ? `/hujjatlar/${data.section.slug}`
+      : "/hujjatlar";
   const nameOk = isLatinHujjatName(displayName);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <Button asChild variant="ghost" size="icon" className="mt-0.5 shrink-0">
-            <Link href={backHref}>
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          </Button>
-          <div>
-            {data.section ? (
-              <p className="text-xs font-medium text-muted-foreground">{data.section.title}</p>
-            ) : null}
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">{data.folder.title}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{data.folder.description}</p>
-          </div>
-        </div>
-        {caps?.canUpload ? (
-          <div>
-            <input
-              ref={inputRef}
-              type="file"
-              className="hidden"
-              accept={ACCEPT}
-              onChange={(e) => onPickFiles(e.target.files)}
-            />
-            <Button
-              className="gap-2 bg-teal-700 text-white hover:bg-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500"
-              disabled={uploadM.isPending}
-              onClick={() => inputRef.current?.click()}
+    <HujjatShell>
+      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <HujjatBack href={backHref} />
+            <div
+              className={cn(
+                "hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 sm:flex",
+                tone.bg,
+                tone.ring,
+              )}
             >
-              <Upload className="h-4 w-4" />
-              {uploadM.isPending ? "Yuklanmoqda…" : "Fayl yuklash"}
-            </Button>
+              <Folder className={cn("h-6 w-6", tone.icon)} />
+            </div>
+            <div>
+              <nav className="mb-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <Link href="/hujjatlar" className="hover:text-foreground">
+                  Hujjatlar
+                </Link>
+                {data.section ? (
+                  <>
+                    <span>/</span>
+                    <Link href={`/hujjatlar/${data.section.slug}`} className="hover:text-foreground">
+                      {data.section.title}
+                    </Link>
+                  </>
+                ) : null}
+                {data.folder.parentFolderId ? (
+                  <>
+                    <span>/</span>
+                    <Link
+                      href={`/hujjatlar/papka/${data.folder.parentFolderId}`}
+                      className="hover:text-foreground"
+                    >
+                      Ichki papka
+                    </Link>
+                  </>
+                ) : null}
+              </nav>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">{data.folder.title}</h1>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{data.folder.description}</p>
+              <div className="mt-3">
+                <CapPills caps={caps} size="md" />
+              </div>
+            </div>
           </div>
-        ) : null}
+          {caps?.canUpload ? (
+            <div>
+              <input
+                ref={inputRef}
+                type="file"
+                className="hidden"
+                accept={ACCEPT}
+                onChange={(e) => onPickFiles(e.target.files)}
+              />
+              <Button
+                className="gap-2 bg-teal-700 text-white hover:bg-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500"
+                disabled={uploadM.isPending}
+                onClick={() => inputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4" />
+                {uploadM.isPending ? "Yuklanmoqda…" : "Fayl yuklash"}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {(data.childFolders?.length ?? 0) > 0 ? (
@@ -398,12 +448,13 @@ export default function HujjatlarFolderPage() {
               <Link
                 key={c.id}
                 href={`/hujjatlar/papka/${c.id}`}
-                className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-teal-500/50"
+                className="group flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:border-teal-500/50 hover:shadow-md"
               >
                 <div
                   className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1",
                     cTone.bg,
+                    cTone.ring,
                   )}
                 >
                   <Folder className={cn("h-5 w-5", cTone.icon)} />
@@ -413,7 +464,11 @@ export default function HujjatlarFolderPage() {
                     {c.title}
                   </p>
                   <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                    {c.description || `${c.fileCount} fayl`}
+                    {c.description || "Ichki papka"}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                    {c.fileCount} fayl
+                    {(c.childCount || 0) > 0 ? ` · ${c.childCount} ichki` : ""}
                   </p>
                 </div>
               </Link>
@@ -435,13 +490,13 @@ export default function HujjatlarFolderPage() {
             onPickFiles(e.dataTransfer.files);
           }}
           className={cn(
-            "rounded-2xl border border-dashed px-4 py-8 text-center transition",
+            "rounded-3xl border border-dashed px-4 py-8 text-center transition",
             dragging
               ? "border-teal-500 bg-teal-500/10"
               : "border-border bg-card hover:border-teal-500/50",
           )}
         >
-          <div className={cn("mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl", tone.bg)}>
+          <div className={cn("mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl", tone.bg)}>
             <Upload className={cn("h-5 w-5", tone.icon)} />
           </div>
           <p className="text-sm font-medium text-foreground">
@@ -453,7 +508,7 @@ export default function HujjatlarFolderPage() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm font-semibold text-foreground">
             Fayllar · {filteredFiles.length}
@@ -471,39 +526,73 @@ export default function HujjatlarFolderPage() {
               placeholder="Nom bo‘yicha qidirish (lotincha)…"
               value={search}
               onChange={(e) => setSearch(filterLatinInput(e.target.value))}
-              inputMode="latin"
+              inputMode="text"
               autoComplete="off"
               spellCheck={false}
             />
           </div>
         </div>
         {filteredFiles.length === 0 ? (
-          <div className="px-4 py-12 text-center text-sm text-muted-foreground">
-            {data.files.length === 0 ? "Hozircha fayl yo‘q" : "Qidiruv bo‘yicha fayl topilmadi"}
-          </div>
+          <HujjatEmpty
+            title={data.files.length === 0 ? "Hozircha fayl yo‘q" : "Qidiruv bo‘yicha fayl topilmadi"}
+            hint={
+              data.files.length === 0
+                ? caps?.canUpload
+                  ? "Yuqoridagi tugma yoki tashlash maydoni orqali yuklang."
+                  : "Bu papkada hali hujjat saqlanmagan."
+                : "Lotincha nom bilan qayta qidiring."
+            }
+            action={
+              data.files.length === 0 && caps?.canUpload ? (
+                <Button
+                  className="gap-2 bg-teal-700 text-white hover:bg-teal-600"
+                  onClick={() => inputRef.current?.click()}
+                >
+                  <Upload className="h-4 w-4" />
+                  Fayl yuklash
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <ul className="divide-y divide-border">
             {filteredFiles.map((f) => (
               <li
                 key={f.id}
-                className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-300" />
-                    <p className="truncate font-medium text-foreground">{f.originalName}</p>
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
-                      {f.ext || "file"}
+                    <span
+                      className={cn(
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                        extTone(f.ext),
+                      )}
+                    >
+                      <FileText className="h-4 w-4" />
                     </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                    <span>{f.sizeLabel}</span>
-                    <span>{f.uploadedByName || "—"}</span>
-                    <span>{formatHujjatDate(f.uploadedAt)}</span>
-                    <span className="inline-flex items-center gap-1 font-mono" title={f.sha256}>
-                      <Hash className="h-3 w-3" />
-                      {shortHash(f.sha256)}
-                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-semibold text-foreground">{f.originalName}</p>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase",
+                            extTone(f.ext),
+                          )}
+                        >
+                          {f.ext || "file"}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                        <span>{f.sizeLabel}</span>
+                        <span>{f.uploadedByName || "—"}</span>
+                        <span>{formatHujjatDate(f.uploadedAt)}</span>
+                        <span className="inline-flex items-center gap-1 font-mono" title={f.sha256}>
+                          <Hash className="h-3 w-3" />
+                          {shortHash(f.sha256)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -537,7 +626,7 @@ export default function HujjatlarFolderPage() {
                         onClick={() => void onDownload(f.id, f.originalName)}
                       >
                         <Download className="h-3.5 w-3.5" />
-                        Asl
+                        Yuklab olish
                       </Button>
                       {["png", "jpg", "jpeg", "webp"].includes(f.ext) ? (
                         <Button
@@ -573,12 +662,12 @@ export default function HujjatlarFolderPage() {
 
       {pendingFile ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-border bg-card p-5 shadow-2xl">
             <h3 className="text-base font-bold text-foreground">Fayl nomini kiriting</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Nom majburiy. Faqat lotin harflari (A–Z). Shu nom bilan saqlanadi.
             </p>
-            <p className="mt-3 truncate rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+            <p className="mt-3 truncate rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
               Tanlangan: {pendingFile.name}
             </p>
             <label className="mt-3 block space-y-1.5 text-sm">
@@ -589,7 +678,7 @@ export default function HujjatlarFolderPage() {
                 value={displayName}
                 onChange={(e) => setDisplayName(filterLatinInput(e.target.value))}
                 placeholder="Masalan: Arendator shartnoma"
-                inputMode="latin"
+                inputMode="text"
                 autoComplete="off"
                 spellCheck={false}
               />
@@ -598,15 +687,16 @@ export default function HujjatlarFolderPage() {
               <p className="mt-1.5 text-xs text-rose-600">Kamida 2 lotin belgi kerak</p>
             ) : null}
             <div className="mt-4 flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={voidPending} disabled={uploadM.isPending}>
+              <Button type="button" variant="outline" onClick={closeNameDialog} disabled={uploadM.isPending}>
                 Bekor
               </Button>
               <Button
                 type="button"
-                className="bg-teal-700 text-white hover:bg-teal-600"
+                className="gap-2 bg-teal-700 text-white hover:bg-teal-600"
                 disabled={!nameOk || uploadM.isPending}
                 onClick={() => void confirmUpload()}
               >
+                <Upload className="h-4 w-4" />
                 {uploadM.isPending ? "Yuklanmoqda…" : "Saqlash"}
               </Button>
             </div>
@@ -618,7 +708,7 @@ export default function HujjatlarFolderPage() {
 
       {previewFile ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-foreground">{previewFile.originalName}</p>
@@ -626,11 +716,24 @@ export default function HujjatlarFolderPage() {
                   SHA-256: {previewFile.sha256}
                 </p>
               </div>
-              <Button size="icon" variant="ghost" onClick={() => setPreviewId(null)}>
-                <X className="h-4 w-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                {caps?.canDownload ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => void onDownload(previewFile.id, previewFile.originalName)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Yuklab olish
+                  </Button>
+                ) : null}
+                <Button size="icon" variant="ghost" onClick={() => setPreviewId(null)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
-            <div className="min-h-[50vh] flex-1 bg-muted/30">
+            <div className="min-h-[50vh] flex-1 bg-muted">
               {previewFile.mimeType.startsWith("image/") ||
               ["png", "jpg", "jpeg", "webp"].includes(previewFile.ext) ? (
                 <img
@@ -649,6 +752,6 @@ export default function HujjatlarFolderPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </HujjatShell>
   );
 }

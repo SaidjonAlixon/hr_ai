@@ -480,14 +480,12 @@ router.post(
       const sourceName = decodeFileName(
         (req.headers["x-file-name"] as string | undefined) || "fayl",
       );
-      const displayRaw = decodeFileName(
+      let displayRaw = decodeFileName(
         (req.headers["x-display-name"] as string | undefined) || "",
-      );
-      if (!displayRaw.trim()) {
-        res.status(400).json({
-          error: "Fayl nomi majburiy. Faqat lotin harflari bilan yozing.",
-        });
-        return;
+      ).trim();
+      if (!displayRaw) {
+        const fallback = sourceName.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 ._\-()]/g, " ").trim();
+        displayRaw = fallback.length >= 2 ? fallback : "Document";
       }
       if (!isLatinDisplayName(displayRaw)) {
         res.status(400).json({
@@ -1281,8 +1279,10 @@ router.delete("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, re
     }
     const ids = await collectDescendantFolderIds(id);
     await softDeleteFilesInFolders(ids, user);
-    // ichkaridan tashqariga o‘chirish (FK cascade ham bor)
-    await db.delete(documentFoldersTable).where(eq(documentFoldersTable.id, id));
+    // Avval ichki papkalar, keyin o‘zi — FK xatosiz
+    for (const fid of [...ids].reverse()) {
+      await db.delete(documentFoldersTable).where(eq(documentFoldersTable.id, fid));
+    }
     await logHujjatAccess({
       userId: user.id,
       userName: user.fullName,

@@ -240,18 +240,18 @@
   }
 }
 
-/* Faqat kartalar oq/ko‘tarilgan — fon (bg-background) bilan bir xil qilinmaydi */
-.app-glass-card,
-.app-autumn-stage .bg-card,
-.app-autumn-stage .bg-card\/90,
-.app-autumn-stage .bg-card\/80,
-.app-autumn-stage .bg-card\/70,
-.app-autumn-stage .bg-card\/60,
-.app-autumn-stage .bg-white,
-.app-autumn-stage .bg-white\/90,
-.app-autumn-stage .bg-white\/95,
-.app-autumn-stage .bg-white\/80,
-.app-autumn-stage .bg-white\/70 {
+/* Faqat kunduz: kartalar oq/ko‘tarilgan. Kechgi rejimga o‘tmasin. */
+html:not(.dark) .app-glass-card,
+html:not(.dark) .app-autumn-stage .bg-card,
+html:not(.dark) .app-autumn-stage .bg-card\/90,
+html:not(.dark) .app-autumn-stage .bg-card\/80,
+html:not(.dark) .app-autumn-stage .bg-card\/70,
+html:not(.dark) .app-autumn-stage .bg-card\/60,
+html:not(.dark) .app-autumn-stage .bg-white,
+html:not(.dark) .app-autumn-stage .bg-white\/90,
+html:not(.dark) .app-autumn-stage .bg-white\/95,
+html:not(.dark) .app-autumn-stage .bg-white\/80,
+html:not(.dark) .app-autumn-stage .bg-white\/70 {
   background-color: hsl(0 0% 100%) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -262,15 +262,18 @@
   color: hsl(var(--card-foreground));
 }
 
-.app-autumn-stage .bg-muted,
-.app-autumn-stage .bg-secondary,
-.app-autumn-stage .bg-accent,
-.app-autumn-stage .bg-muted\/60,
-.app-autumn-stage .bg-muted\/50,
-.app-autumn-stage .bg-muted\/40,
-.app-autumn-stage .bg-muted\/25,
-.app-autumn-stage .bg-slate-50,
-.app-autumn-stage .bg-slate-100 {
+html:not(.dark) .app-autumn-stage .bg-muted,
+html:not(.dark) .app-autumn-stage .bg-secondary,
+html:not(.dark) .app-autumn-stage .bg-accent,
+html:not(.dark) .app-autumn-stage .bg-muted\/80,
+html:not(.dark) .app-autumn-stage .bg-muted\/70,
+html:not(.dark) .app-autumn-stage .bg-muted\/60,
+html:not(.dark) .app-autumn-stage .bg-muted\/50,
+html:not(.dark) .app-autumn-stage .bg-muted\/40,
+html:not(.dark) .app-autumn-stage .bg-muted\/30,
+html:not(.dark) .app-autumn-stage .bg-muted\/25,
+html:not(.dark) .app-autumn-stage .bg-slate-50,
+html:not(.dark) .app-autumn-stage .bg-slate-100 {
   background-color: hsl(214 24% 91%) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -331,9 +334,27 @@
 
 .dark .app-autumn-stage .bg-muted,
 .dark .app-autumn-stage .bg-secondary,
-.dark .app-autumn-stage .bg-accent {
-  background-color: hsl(217 28% 16%) !important;
+.dark .app-autumn-stage .bg-accent,
+.dark .app-autumn-stage .bg-muted\/80,
+.dark .app-autumn-stage .bg-muted\/70,
+.dark .app-autumn-stage .bg-muted\/60,
+.dark .app-autumn-stage .bg-muted\/50,
+.dark .app-autumn-stage .bg-muted\/40,
+.dark .app-autumn-stage .bg-muted\/30,
+.dark .app-autumn-stage .bg-muted\/25 {
+  background-color: hsl(217 28% 18%) !important;
   color: hsl(var(--foreground)) !important;
+  border-color: hsl(217 28% 28%) !important;
+}
+
+.dark .app-autumn-stage .bg-slate-50,
+.dark .app-autumn-stage .bg-slate-100,
+.dark .app-autumn-stage .bg-white,
+.dark .app-autumn-stage .odd\:bg-white:nth-child(odd),
+.dark .app-autumn-stage .even\:bg-slate-50\/70:nth-child(even),
+.dark .app-autumn-stage .hover\:bg-sky-50\/60:hover {
+  background-color: hsl(224 38% 14%) !important;
+  color: hsl(var(--card-foreground)) !important;
 }
 
 .dark .app-autumn-stage .rounded-3xl.bg-gradient-to-br:not(.text-white):not(.hero-dark),
@@ -372,7 +393,10 @@
 .dark .app-autumn-stage .text-gray-800,
 .dark .app-autumn-stage .text-gray-700,
 .dark .app-autumn-stage .text-\[\#0b3a5c\],
-.dark .app-autumn-stage .text-\[\#0f172a\] {
+.dark .app-autumn-stage .text-\[\#0B3A5C\],
+.dark .app-autumn-stage .text-\[\#0f172a\],
+.dark .app-autumn-stage .text-\[\#0f2744\],
+.dark .app-autumn-stage .text-\[\#0b2a46\] {
   color: rgb(248 250 252) !important;
 }
 
@@ -397,9 +421,13 @@
 
 .dark .app-autumn-stage .hover\:bg-slate-50:hover,
 .dark .app-autumn-stage .hover\:bg-slate-100:hover,
-.dark .app-autumn-stage .hover\:bg-muted:hover {
-  background-color: rgb(255 255 255 / 0.08) !important;
+.dark .app-autumn-stage .hover\:bg-muted:hover,
+.dark .app-autumn-stage .hover\:bg-muted\/60:hover,
+.dark .app-autumn-stage .hover\:bg-muted\/50:hover,
+.dark .app-autumn-stage .hover\:bg-white:hover {
+  background-color: hsl(217 28% 22%) !important;
 }
+
 
 /* Solid primary / destructive tugmalar — shisha qoidasidan chiqarish */
 .app-autumn-stage .bg-primary {
@@ -425,16 +453,16 @@
 }
 
 /* Faqat to‘liq oq gradient panellar (from-white/10 kabi bannerlarni tegma) */
-.app-autumn-stage .from-white.rounded-xl,
-.app-autumn-stage .from-white.rounded-2xl,
-.app-autumn-stage .from-white.rounded-3xl,
-.app-autumn-stage .via-white.rounded-xl,
-.app-autumn-stage .via-white.rounded-2xl,
-.app-autumn-stage .via-white.rounded-3xl {
+html:not(.dark) .app-autumn-stage .from-white.rounded-xl,
+html:not(.dark) .app-autumn-stage .from-white.rounded-2xl,
+html:not(.dark) .app-autumn-stage .from-white.rounded-3xl,
+html:not(.dark) .app-autumn-stage .via-white.rounded-xl,
+html:not(.dark) .app-autumn-stage .via-white.rounded-2xl,
+html:not(.dark) .app-autumn-stage .via-white.rounded-3xl {
   background-image: none !important;
-  background-color: rgb(255 255 255 / 0.82) !important;
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  background-color: hsl(0 0% 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .dark .app-autumn-stage .from-white.rounded-xl,
@@ -458,13 +486,24 @@
 }
 
 /* Oddiy slate panellar — o‘qiladigan */
-.app-autumn-stage .rounded-2xl.bg-slate-50,
-.app-autumn-stage .rounded-3xl.bg-slate-50,
-.app-autumn-stage .rounded-2xl.bg-slate-100,
-.app-autumn-stage .rounded-3xl.bg-slate-100 {
-  background-color: rgb(255 255 255 / 0.8) !important;
-  backdrop-filter: blur(12px) saturate(1.1);
-  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+html:not(.dark) .app-autumn-stage .rounded-2xl.bg-slate-50,
+html:not(.dark) .app-autumn-stage .rounded-3xl.bg-slate-50,
+html:not(.dark) .app-autumn-stage .rounded-2xl.bg-slate-100,
+html:not(.dark) .app-autumn-stage .rounded-3xl.bg-slate-100 {
+  background-color: hsl(0 0% 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: hsl(var(--card-foreground));
+}
+
+.dark .app-autumn-stage .rounded-2xl.bg-slate-50,
+.dark .app-autumn-stage .rounded-3xl.bg-slate-50,
+.dark .app-autumn-stage .rounded-2xl.bg-slate-100,
+.dark .app-autumn-stage .rounded-3xl.bg-slate-100 {
+  background-color: hsl(224 38% 14%) !important;
+  color: hsl(var(--card-foreground)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .dark .app-autumn-stage .rounded-2xl.bg-slate-900,
@@ -476,12 +515,13 @@
 }
 
 /* Dialog / sheet / popover — o‘qilishi uchun qalinroq qolsin */
-.app-autumn-stage [data-radix-popper-content-wrapper] .bg-card,
-.app-autumn-stage [role='dialog'].bg-card,
-.app-autumn-stage [role='dialog'].bg-white {
-  background-color: rgb(255 255 255 / 0.92) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+html:not(.dark) .app-autumn-stage [data-radix-popper-content-wrapper] .bg-card,
+html:not(.dark) .app-autumn-stage [role='dialog'].bg-card,
+html:not(.dark) .app-autumn-stage [role='dialog'].bg-white {
+  background-color: hsl(0 0% 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: hsl(var(--card-foreground));
 }
 
 .dark .app-autumn-stage [data-radix-popper-content-wrapper] .bg-card,
@@ -802,13 +842,13 @@
     -webkit-filter: none;
   }
 
-  .app-glass-card,
-  .app-autumn-stage .bg-card,
-  .app-autumn-stage .bg-white,
-  .app-autumn-stage .bg-white\/90,
-  .app-autumn-stage .bg-white\/95,
-  .app-autumn-stage .analytics-panel,
-  .app-autumn-stage .analytics-kpi {
+  html:not(.dark) .app-glass-card,
+  html:not(.dark) .app-autumn-stage .bg-card,
+  html:not(.dark) .app-autumn-stage .bg-white,
+  html:not(.dark) .app-autumn-stage .bg-white\/90,
+  html:not(.dark) .app-autumn-stage .bg-white\/95,
+  html:not(.dark) .app-autumn-stage .analytics-panel,
+  html:not(.dark) .app-autumn-stage .analytics-kpi {
     background-color: hsl(0 0% 100%) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;

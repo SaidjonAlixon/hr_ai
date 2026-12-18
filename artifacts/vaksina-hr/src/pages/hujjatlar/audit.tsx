@@ -5,7 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHujjatAccess, useHujjatAudit, formatHujjatDate } from "@/lib/hujjatlar-api";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { HujjatBack, HujjatEmpty, HujjatKicker, HujjatSearch, HujjatShell } from "./ui";
+import { HujjatBack, HujjatEmpty, HujjatKicker, HujjatPanel, HujjatSearch, HujjatShell } from "./ui";
 
 const ACTION_LABEL: Record<string, string> = {
   view: "Ko‘rdi",
@@ -94,9 +94,9 @@ export default function HujjatlarAuditPage() {
 
   return (
     <HujjatShell>
-      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+      <HujjatPanel className="p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <HujjatBack href="/hujjatlar" />
+          <HujjatBack href="/hujjatlar" label="Arxiv" />
           <div>
             <HujjatKicker>
               <Activity className="h-3.5 w-3.5" />
@@ -108,7 +108,7 @@ export default function HujjatlarAuditPage() {
             </p>
           </div>
         </div>
-      </div>
+      </HujjatPanel>
 
       <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {[

@@ -30,7 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { HujjatBack, HujjatEmpty, HujjatKicker, HujjatSearch, HujjatShell } from "./ui";
+import { HujjatBack, HujjatEmpty, HujjatKicker, HujjatPanel, HujjatSearch, HujjatShell } from "./ui";
 
 type SectionForm = { title: string; description: string; position: string };
 type FolderForm = {
@@ -325,9 +325,9 @@ export default function HujjatlarManagePage() {
 
   return (
     <HujjatShell>
-      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+      <HujjatPanel className="p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <HujjatBack href="/hujjatlar" />
+          <HujjatBack href="/hujjatlar" label="Arxiv" />
           <div>
             <HujjatKicker>
               <Layers className="h-3.5 w-3.5" />
@@ -340,7 +340,7 @@ export default function HujjatlarManagePage() {
             </p>
           </div>
         </div>
-      </div>
+      </HujjatPanel>
 
       <ol className="grid gap-3 sm:grid-cols-3">
         {[

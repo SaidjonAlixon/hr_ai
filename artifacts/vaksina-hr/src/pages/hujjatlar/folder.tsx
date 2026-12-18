@@ -32,7 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { CapPills, HujjatBack, HujjatEmpty, HujjatShell } from "./ui";
+import { CapPills, HujjatBack, HujjatEmpty, HujjatPanel, HujjatShell } from "./ui";
 
 const ACCEPT =
   ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -373,10 +373,10 @@ export default function HujjatlarFolderPage() {
 
   return (
     <HujjatShell>
-      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+      <HujjatPanel className="p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
-            <HujjatBack href={backHref} />
+            <HujjatBack href={backHref} label="Orqaga" />
             <div
               className={cn(
                 "hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 sm:flex",
@@ -412,7 +412,7 @@ export default function HujjatlarFolderPage() {
                 ) : null}
               </nav>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">{data.folder.title}</h1>
-              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{data.folder.description}</p>
+              <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{data.folder.description}</p>
               <div className="mt-3">
                 <CapPills caps={caps} size="md" />
               </div>
@@ -438,7 +438,7 @@ export default function HujjatlarFolderPage() {
             </div>
           ) : null}
         </div>
-      </div>
+      </HujjatPanel>
 
       {(data.childFolders?.length ?? 0) > 0 ? (
         <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">

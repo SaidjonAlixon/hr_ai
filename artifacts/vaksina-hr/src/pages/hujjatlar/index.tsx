@@ -7,12 +7,20 @@ import {
   Activity,
   Lock,
   Layers,
+  ArrowRight,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHujjatAccess, useHujjatSections, HUJJAT_TONE } from "@/lib/hujjatlar-api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { CapPills, HujjatEmpty, HujjatKicker, HujjatSearch, HujjatShell } from "./ui";
+import {
+  CapPills,
+  HujjatEmpty,
+  HujjatKicker,
+  HujjatPanel,
+  HujjatSearch,
+  HujjatShell,
+} from "./ui";
 
 const SECTION_TONES = ["teal", "blue", "purple"] as const;
 
@@ -68,66 +76,73 @@ export default function HujjatlarPage() {
 
   return (
     <HujjatShell>
-      <header className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-7">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-3">
-            <HujjatKicker
-              extra={
-                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-extrabold tracking-normal text-white">
-                  YANGI
-                </span>
-              }
-            >
-              Hujjatlar
-            </HujjatKicker>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Korxona hujjatlar arxivi
-            </h1>
-            <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-              Filial, litsenziya va HR hujjatlari — yuklash, ko‘rish va asl formatda yuklab olish.
-              Fayllar raqamli hash bilan himoyalangan; tahrirlash yo‘q.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
-                {sections.length} bo‘lim
-              </span>
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
-                {folderTotal} papka
-              </span>
-              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground">
-                {fileTotal} fayl
-              </span>
+      <HujjatPanel>
+        <div className="h-1.5 bg-gradient-to-r from-teal-600 via-teal-400 to-sky-400" />
+        <div className="space-y-5 p-5 sm:p-7">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="min-w-0 space-y-3">
+              <HujjatKicker
+                extra={
+                  <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-extrabold tracking-normal text-white">
+                    YANGI
+                  </span>
+                }
+              >
+                Hujjatlar
+              </HujjatKicker>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[2rem]">
+                Korxona hujjatlar arxivi
+              </h1>
+              <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                Filial, litsenziya va HR hujjatlari — yuklash, ko‘rish va asl formatda yuklab olish.
+                Fayllar raqamli hash bilan himoyalangan; tahrirlash yo‘q.
+              </p>
             </div>
+            {full ? (
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button asChild className="h-10 gap-2 rounded-xl bg-teal-700 text-white hover:bg-teal-600">
+                  <Link href="/hujjatlar/boshqaruv">
+                    <Layers className="h-4 w-4" />
+                    Bo‘lim / papka
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="h-10 gap-2 rounded-xl">
+                  <Link href="/hujjatlar/ruxsatlar">
+                    <KeyRound className="h-4 w-4" />
+                    Ruxsat berish
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary" className="h-10 gap-2 rounded-xl">
+                  <Link href="/hujjatlar/audit">
+                    <Activity className="h-4 w-4" />
+                    Audit
+                  </Link>
+                </Button>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-amber-600/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-100">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                Cheklangan ruxsat — o‘chirish mumkin emas
+              </div>
+            )}
           </div>
-          {full ? (
-            <div className="flex flex-wrap gap-2 xl:flex-nowrap">
-              <Button asChild className="gap-2 bg-teal-700 text-white hover:bg-teal-600">
-                <Link href="/hujjatlar/boshqaruv">
-                  <Layers className="h-4 w-4" />
-                  Bo‘lim / papka
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="gap-2">
-                <Link href="/hujjatlar/ruxsatlar">
-                  <KeyRound className="h-4 w-4" />
-                  Ruxsat berish
-                </Link>
-              </Button>
-              <Button asChild variant="secondary" className="gap-2">
-                <Link href="/hujjatlar/audit">
-                  <Activity className="h-4 w-4" />
-                  Audit
-                </Link>
-              </Button>
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-2 rounded-xl border border-amber-600/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-100">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              Cheklangan ruxsat — o‘chirish mumkin emas
-            </div>
-          )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { label: "Bo‘lim", value: sections.length },
+              { label: "Papka", value: folderTotal },
+              { label: "Fayl", value: fileTotal },
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-border bg-muted/70 px-4 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {item.label}
+                </p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">{item.value}</p>
+              </div>
+            ))}
+          </div>
         </div>
-      </header>
+      </HujjatPanel>
 
       <HujjatSearch
         value={q}
@@ -136,9 +151,9 @@ export default function HujjatlarPage() {
       />
 
       {sectionsQ.isLoading ? (
-        <div className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-64 animate-pulse rounded-3xl bg-muted" />
+            <div key={i} className="h-72 animate-pulse rounded-[28px] bg-muted" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -151,7 +166,7 @@ export default function HujjatlarPage() {
           }
         />
       ) : (
-        <div className="grid auto-rows-fr gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid auto-rows-fr gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((s, idx) => {
             const tone = HUJJAT_TONE[SECTION_TONES[idx % SECTION_TONES.length]!] || HUJJAT_TONE.teal;
             const roots = s.rootFolders ?? s.folders.filter((f) => !f.parentFolderId);
@@ -160,37 +175,37 @@ export default function HujjatlarPage() {
               <Link
                 key={s.id}
                 href={`/hujjatlar/${s.slug}`}
-                className="group relative flex h-full min-h-[260px] flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg"
+                className="group flex h-full min-h-[280px] flex-col overflow-hidden rounded-[28px] border border-border bg-card shadow-[0_10px_28px_-20px_rgba(15,39,68,0.45)] transition hover:-translate-y-0.5 hover:border-teal-500/40 hover:shadow-lg"
               >
-                <div className={cn("h-1.5 bg-gradient-to-r", tone.banner)} />
-                <div className="flex flex-1 flex-col p-6">
-                  <div className="mb-5 flex items-start justify-between gap-3">
+                <div className={cn("bg-gradient-to-br px-5 pb-4 pt-5", tone.banner, tone.bg)}>
+                  <div className="flex items-start justify-between gap-3">
                     <div
                       className={cn(
-                        "flex h-14 w-14 items-center justify-center rounded-2xl ring-1",
-                        tone.bg,
+                        "flex h-14 w-14 items-center justify-center rounded-2xl bg-card/80 ring-1 shadow-sm",
                         tone.ring,
                       )}
                     >
                       <FolderOpen className={cn("h-7 w-7", tone.icon)} />
                     </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
-                        {roots.length} papka
-                      </span>
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        {files} fayl
-                      </span>
+                    <div className="text-right">
+                      <p className="text-sm font-bold text-foreground">{roots.length} papka</p>
+                      <p className="text-xs text-muted-foreground">{files} fayl</p>
                     </div>
                   </div>
-                  <h2 className="text-lg font-bold text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <h2 className="text-lg font-bold leading-snug text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
                     {s.title}
                   </h2>
-                  <p className="mt-2 line-clamp-3 min-h-[3.75rem] text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
                     {s.description}
                   </p>
-                  <div className="mt-auto pt-5">
+                  <div className="mt-auto space-y-3 pt-5">
                     <CapPills caps={s.caps} size="md" />
+                    <span className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700 dark:text-teal-300">
+                      Bo‘limni ochish
+                      <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                    </span>
                   </div>
                 </div>
               </Link>

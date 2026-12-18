@@ -13,7 +13,7 @@ import { userRoleLabel } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { CapPills, HujjatBack, HujjatEmpty, HujjatKicker, HujjatSearch, HujjatShell } from "./ui";
+import { CapPills, HujjatBack, HujjatEmpty, HujjatKicker, HujjatPanel, HujjatSearch, HujjatShell } from "./ui";
 
 const DAY_PRESETS = [
   { label: "1 kun", days: 1 },
@@ -191,9 +191,9 @@ export default function HujjatlarPermissionsPage() {
 
   return (
     <HujjatShell>
-      <div className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm sm:p-6">
+      <HujjatPanel className="p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <HujjatBack href="/hujjatlar" />
+          <HujjatBack href="/hujjatlar" label="Arxiv" />
           <div>
             <HujjatKicker>
               <KeyRound className="h-3.5 w-3.5" />
@@ -214,7 +214,7 @@ export default function HujjatlarPermissionsPage() {
             </div>
           </div>
         </div>
-      </div>
+      </HujjatPanel>
 
       <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
         <h2 className="mb-4 text-sm font-semibold text-foreground">Yangi ruxsat</h2>

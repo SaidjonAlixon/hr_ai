@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { CapPills, HujjatBack, HujjatEmpty, HujjatPanel, HujjatShell } from "./ui";
+import { HujjatSheetPreview } from "./sheet-preview";
 
 const ACCEPT =
   ".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,application/pdf,image/*,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -747,7 +748,12 @@ export default function HujjatlarFolderPage() {
 
       {previewFile ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
+          <div
+            className={cn(
+              "flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-2xl",
+              ["xlsx", "xls", "csv"].includes(previewFile.ext) ? "max-w-6xl" : "max-w-4xl",
+            )}
+          >
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-foreground">{previewFile.originalName}</p>
@@ -772,9 +778,11 @@ export default function HujjatlarFolderPage() {
                 </Button>
               </div>
             </div>
-            <div className="min-h-[50vh] flex-1 bg-muted">
-              {previewFile.mimeType.startsWith("image/") ||
-              ["png", "jpg", "jpeg", "webp"].includes(previewFile.ext) ? (
+            <div className="flex min-h-[50vh] flex-1 flex-col bg-muted">
+              {["xlsx", "xls", "csv"].includes(previewFile.ext) ? (
+                <HujjatSheetPreview fileId={previewFile.id} />
+              ) : previewFile.mimeType.startsWith("image/") ||
+                ["png", "jpg", "jpeg", "webp"].includes(previewFile.ext) ? (
                 <img
                   src={hujjatFileViewUrl(previewFile.id)}
                   alt={previewFile.originalName}

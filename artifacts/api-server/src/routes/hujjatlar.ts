@@ -29,6 +29,12 @@ import {
   userCanSeeHujjatlar,
 } from "../lib/hujjatlar-access";
 import { HUJJATLAR_ALLOWED_EXTS, mimeForExt } from "../lib/hujjatlar-catalog";
+import { HUJJAT_SHEET_EXTS, previewHujjatSheet } from "../lib/hujjatlar-sheet";
+import {
+  buildHujjatAuditPdf,
+  buildHujjatAuditXlsx,
+  hujjatAuditActionLabel,
+} from "../lib/hujjatlar-audit-export";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -433,7 +439,8 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
           f.ext === "jpg" ||
           f.ext === "jpeg" ||
           f.ext === "webp" ||
-          f.ext === "txt",
+          f.ext === "txt" ||
+          HUJJAT_SHEET_EXTS.has(f.ext),
       })),
     });
   } catch (err) {
@@ -750,6 +757,75 @@ router.get(
     }
   },
 );
+
+/** GET /hujjatlar/files/:id/sheet — Excel/CSV ni jadval qilib ko‘rish */
+router.get("/hujjatlar/files/:id/sheet", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  try {
+    await ensureHujjatlarSchema();
+    const fileId = Number(req.params.id);
+    const user = await actorWithName(req);
+
+    const [file] = await db
+      .select()
+      .from(documentFilesTable)
+      .where(and(eq(documentFilesTable.id, fileId), isNull(documentFilesTable.deletedAt)))
+      .limit(1);
+    if (!file) {
+      res.status(404).json({ error: "Fayl topilmadi" });
+      return;
+    }
+    if (!HUJJAT_SHEET_EXTS.has(file.ext)) {
+      res.status(400).json({ error: "Bu fayl jadval emas" });
+      return;
+    }
+    const [folder] = await db
+      .select()
+      .from(documentFoldersTable)
+      .where(eq(documentFoldersTable.id, file.folderId))
+      .limit(1);
+    if (!folder) {
+      res.status(404).json({ error: "Papka topilmadi" });
+      return;
+    }
+    const caps = await resolveHujjatCaps({
+      user,
+      sectionId: folder.sectionId,
+      folderId: folder.id,
+    });
+    if (!caps.canView) {
+      res.status(403).json({ error: "Ko‘rishga ruxsat yo‘q" });
+      return;
+    }
+
+    const stored = await readFileBuffer(file.storageKey);
+    if (!stored) {
+      res.status(404).json({ error: "Fayl saqlovda topilmadi" });
+      return;
+    }
+
+    const sheets = await previewHujjatSheet(stored.buffer, file.ext);
+    await logHujjatAccess({
+      userId: user.id,
+      userName: user.fullName,
+      action: "view",
+      fileId: file.id,
+      folderId: folder.id,
+      sectionId: folder.sectionId,
+      detail: "sheet",
+      ...clientMeta(req),
+    });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ sheets });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "";
+    if (message.includes("ochib bo‘lmadi")) {
+      res.status(422).json({ error: message });
+      return;
+    }
+    logger.error({ err }, "GET /hujjatlar/files/:id/sheet");
+    res.status(503).json({ error: "Jadval ochilmadi" });
+  }
+});
 
 /** GET /hujjatlar/files/:id — ko‘rish (inline) yoki ?download=1 */
 router.get("/hujjatlar/files/:id", requireAuth, async (req: AuthRequest, res): Promise<void> => {
@@ -1485,6 +1561,49 @@ router.post(
   },
 );
 
+async function loadHujjatAuditLogs(limit: number, fileId: number | null) {
+  const rows = await db
+    .select({
+      id: documentAccessLogsTable.id,
+      fileId: documentAccessLogsTable.fileId,
+      folderId: documentAccessLogsTable.folderId,
+      sectionId: documentAccessLogsTable.sectionId,
+      userId: documentAccessLogsTable.userId,
+      userName: documentAccessLogsTable.userName,
+      action: documentAccessLogsTable.action,
+      detail: documentAccessLogsTable.detail,
+      ip: documentAccessLogsTable.ip,
+      createdAt: documentAccessLogsTable.createdAt,
+      fileName: documentFilesTable.originalName,
+      folderTitle: documentFoldersTable.title,
+      sectionTitle: documentSectionsTable.title,
+    })
+    .from(documentAccessLogsTable)
+    .leftJoin(documentFilesTable, eq(documentFilesTable.id, documentAccessLogsTable.fileId))
+    .leftJoin(documentFoldersTable, eq(documentFoldersTable.id, documentAccessLogsTable.folderId))
+    .leftJoin(documentSectionsTable, eq(documentSectionsTable.id, documentAccessLogsTable.sectionId))
+    .where(fileId ? eq(documentAccessLogsTable.fileId, fileId) : sql`true`)
+    .orderBy(desc(documentAccessLogsTable.createdAt))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    id: r.id,
+    fileId: r.fileId,
+    folderId: r.folderId,
+    sectionId: r.sectionId,
+    userId: r.userId,
+    userName: r.userName,
+    action: r.action,
+    actionLabel: hujjatAuditActionLabel(r.action),
+    detail: r.detail,
+    ip: r.ip,
+    fileName: r.fileName,
+    folderTitle: r.folderTitle,
+    sectionTitle: r.sectionTitle,
+    createdAt: r.createdAt?.toISOString?.() || r.createdAt,
+  }));
+}
+
 /** GET /hujjatlar/audit — kim ko‘rdi / yukladi */
 router.get("/hujjatlar/audit", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   try {
@@ -1494,30 +1613,64 @@ router.get("/hujjatlar/audit", requireAuth, async (req: AuthRequest, res): Promi
       res.status(403).json({ error: "Audit faqat direktor/bosh admin uchun" });
       return;
     }
-    const limit = Math.min(200, Math.max(20, Number(req.query.limit) || 80));
+    const limit = Math.min(5000, Math.max(20, Number(req.query.limit) || 500));
     const fileId = Number(req.query.fileId) || null;
-    const rows = await db
-      .select()
-      .from(documentAccessLogsTable)
-      .where(fileId ? eq(documentAccessLogsTable.fileId, fileId) : sql`true`)
-      .orderBy(desc(documentAccessLogsTable.createdAt))
-      .limit(limit);
-    res.json({
-      logs: rows.map((r) => ({
-        id: r.id,
-        fileId: r.fileId,
-        folderId: r.folderId,
-        sectionId: r.sectionId,
-        userId: r.userId,
-        userName: r.userName,
-        action: r.action,
-        detail: r.detail,
-        createdAt: r.createdAt,
-      })),
-    });
+    const logs = await loadHujjatAuditLogs(limit, fileId);
+    res.json({ logs, total: logs.length });
   } catch (err) {
     logger.error({ err }, "GET /hujjatlar/audit");
     res.status(503).json({ error: "Audit yuklanmadi" });
+  }
+});
+
+/** GET /hujjatlar/audit/export?format=xlsx|pdf — to‘liq jurnal */
+router.get("/hujjatlar/audit/export", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  try {
+    await ensureHujjatlarSchema();
+    const user = await actorWithName(req);
+    if (!hasFullHujjatAccess(user)) {
+      res.status(403).json({ error: "Audit faqat direktor/bosh admin uchun" });
+      return;
+    }
+    const format = String(req.query.format || "xlsx").toLowerCase();
+    const download = String(req.query.download || "") === "1";
+    const logs = await loadHujjatAuditLogs(5000, null);
+    const rows = logs.map((r) => ({
+      createdAt: String(r.createdAt || ""),
+      userName: r.userName || `user#${r.userId}`,
+      actionLabel: r.actionLabel,
+      sectionTitle: r.sectionTitle || "—",
+      folderTitle: r.folderTitle || "—",
+      fileName: r.fileName || "—",
+      detail: r.detail || "—",
+      ip: r.ip || "—",
+    }));
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === "pdf") {
+      const buf = await buildHujjatAuditPdf(rows);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `${download ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(`hujjatlar-audit-${stamp}.pdf`)}`,
+      );
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(buf);
+      return;
+    }
+    const buf = await buildHujjatAuditXlsx(rows);
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(`hujjatlar-audit-${stamp}.xlsx`)}`,
+    );
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(buf);
+  } catch (err) {
+    logger.error({ err }, "GET /hujjatlar/audit/export");
+    res.status(503).json({ error: "Audit eksport qilinmadi" });
   }
 });
 

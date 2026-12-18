@@ -82,7 +82,12 @@ export type HujjatAuditLog = {
   userId: number;
   userName: string | null;
   action: string;
+  actionLabel?: string;
   detail: string | null;
+  ip?: string | null;
+  fileName?: string | null;
+  folderTitle?: string | null;
+  sectionTitle?: string | null;
   createdAt: string;
 };
 
@@ -287,6 +292,24 @@ export type HujjatFileActivity = {
   }>;
 };
 
+export type HujjatSheetPreview = {
+  name: string;
+  rows: string[][];
+  truncated: boolean;
+  totalRows: number;
+  totalCols: number;
+};
+
+export function useHujjatSheetPreview(fileId: number | null, enabled = true) {
+  return useQuery({
+    queryKey: ["hujjatlar-file-sheet", fileId],
+    queryFn: () => api<{ sheets: HujjatSheetPreview[] }>(`/hujjatlar/files/${fileId}/sheet`),
+    enabled: enabled && !!fileId,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
 export function useHujjatFileActivity(fileId: number | null, enabled = true) {
   return useQuery({
     queryKey: ["hujjatlar-file-activity", fileId],
@@ -342,6 +365,24 @@ export function useDeleteHujjatFile() {
       void qc.invalidateQueries({ queryKey: ["hujjatlar-audit"] });
     },
   });
+}
+
+export function hujjatAuditExportUrl(format: "xlsx" | "pdf", download = false) {
+  const qs = new URLSearchParams({ format });
+  if (download) qs.set("download", "1");
+  return `/api/hujjatlar/audit/export?${qs.toString()}`;
+}
+
+export async function downloadHujjatAudit(format: "xlsx" | "pdf") {
+  const res = await fetch(hujjatAuditExportUrl(format, true), { credentials: "include" });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data as { error?: string }).error || "Audit yuklab olinmadi");
+  }
+  const blob = await res.blob();
+  const { deliverFile } = await import("./tg-download");
+  const stamp = new Date().toISOString().slice(0, 10);
+  await deliverFile(blob, `hujjatlar-audit-${stamp}.${format}`);
 }
 
 export function hujjatFileViewUrl(fileId: number) {
@@ -447,8 +488,8 @@ export function useHujjatAudit(enabled = true, fileId?: number | null) {
   return useQuery({
     queryKey: ["hujjatlar-audit", fileId ?? "all"],
     queryFn: () => {
-      const qs = fileId ? `?fileId=${fileId}&limit=100` : "?limit=100";
-      return api<{ logs: HujjatAuditLog[] }>(`/hujjatlar/audit${qs}`);
+      const qs = fileId ? `?fileId=${fileId}&limit=2000` : "?limit=2000";
+      return api<{ logs: HujjatAuditLog[]; total?: number }>(`/hujjatlar/audit${qs}`);
     },
     enabled,
     staleTime: 15_000,

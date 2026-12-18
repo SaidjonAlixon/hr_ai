@@ -15,6 +15,36 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { CapPills, HujjatBack, HujjatEmpty, HujjatKicker, HujjatPanel, HujjatSearch, HujjatShell } from "./ui";
 
+function grantStatusMeta(status: string) {
+  if (status === "active") {
+    return {
+      label: "Faol",
+      hint: "Ruxsat ishlayapti",
+      className:
+        "bg-emerald-500/15 text-emerald-800 ring-1 ring-emerald-500/30 dark:text-emerald-200",
+    };
+  }
+  if (status === "revoked") {
+    return {
+      label: "Bekor qilingan",
+      hint: "Ruxsat bekor qilingan",
+      className: "bg-rose-500/15 text-rose-800 ring-1 ring-rose-500/30 dark:text-rose-200",
+    };
+  }
+  if (status === "expired") {
+    return {
+      label: "Muddati tugagan",
+      hint: "Ruxsat muddati tugagan",
+      className: "bg-amber-500/15 text-amber-900 ring-1 ring-amber-500/30 dark:text-amber-200",
+    };
+  }
+  return {
+    label: "Noma’lum holat",
+    hint: "Holat aniqlanmadi",
+    className: "bg-muted text-muted-foreground ring-1 ring-border",
+  };
+}
+
 const DAY_PRESETS = [
   { label: "1 kun", days: 1 },
   { label: "7 kun", days: 7 },
@@ -86,7 +116,7 @@ export default function HujjatlarPermissionsPage() {
   const [userQ, setUserQ] = useState("");
   const deferredQ = useDeferredValue(userQ);
   const [grantQ, setGrantQ] = useState("");
-  const [grantStatus, setGrantStatus] = useState<"all" | "active" | "expired">("all");
+  const [grantStatus, setGrantStatus] = useState<"all" | "active" | "revoked" | "expired">("all");
 
   const folders = useMemo(() => {
     if (sectionId === "all") return [];
@@ -119,15 +149,15 @@ export default function HujjatlarPermissionsPage() {
   const filteredGrants = useMemo(() => {
     const q = grantQ.trim().toLowerCase();
     return grants.filter((g) => {
-      if (grantStatus === "active" && g.status !== "active") return false;
-      if (grantStatus === "expired" && g.status === "active") return false;
+      if (grantStatus !== "all" && g.status !== grantStatus) return false;
       if (!q) return true;
       return (
         (g.userName || "").toLowerCase().includes(q) ||
         (g.userLogin || "").toLowerCase().includes(q) ||
         (g.sectionTitle || "").toLowerCase().includes(q) ||
         (g.folderTitle || "").toLowerCase().includes(q) ||
-        (userRoleLabel(g.userRole) || "").toLowerCase().includes(q)
+        (userRoleLabel(g.userRole) || "").toLowerCase().includes(q) ||
+        grantStatusMeta(g.status).label.toLowerCase().includes(q)
       );
     });
   }, [grants, grantQ, grantStatus]);
@@ -439,7 +469,8 @@ export default function HujjatlarPermissionsPage() {
             [
               ["all", "Barchasi"],
               ["active", "Faol"],
-              ["expired", "Tugagan"],
+              ["revoked", "Bekor qilingan"],
+              ["expired", "Muddati tugagan"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -475,7 +506,9 @@ export default function HujjatlarPermissionsPage() {
           />
         ) : (
           <ul className="divide-y divide-border/40">
-            {filteredGrants.map((g) => (
+            {filteredGrants.map((g) => {
+              const status = grantStatusMeta(g.status);
+              return (
               <li
                 key={g.id}
                 className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
@@ -506,50 +539,52 @@ export default function HujjatlarPermissionsPage() {
                       }}
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      <span
-                        className={cn(
-                          "mr-1 inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase",
-                          g.status === "active"
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                            : "bg-muted text-muted-foreground",
-                        )}
-                      >
-                        {g.status === "active" ? "faol" : g.status}
-                      </span>
-                      {g.validUntil ? `${formatHujjatDate(g.validUntil)} gacha` : "cheksiz"}
+                      {g.validUntil ? `${formatHujjatDate(g.validUntil)} gacha` : "Muddatsiz"}
                       {" · "}
                       bergan: {g.grantedByName || "—"} · {formatHujjatDate(g.grantedAt)}
                     </p>
                   </div>
                 </div>
-                {g.status === "active" ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5 text-rose-600 dark:text-rose-400"
-                    disabled={revokeM.isPending}
-                    onClick={async () => {
-                      if (!window.confirm("Bu ruxsat bekor qilinsinmi?")) return;
-                      try {
-                        await revokeM.mutateAsync(g.id);
-                        toast({ title: "Ruxsat bekor qilindi" });
-                      } catch (err) {
-                        toast({
-                          title: "Xato",
-                          description: (err as Error).message,
-                          variant: "destructive",
-                        });
-                      }
-                    }}
+                <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full px-3 py-1 text-xs font-bold",
+                      status.className,
+                    )}
+                    title={status.hint}
                   >
-                    <ShieldOff className="h-3.5 w-3.5" />
-                    Bekor qilish
-                  </Button>
-                ) : (
-                  <span className="text-xs uppercase text-muted-foreground">{g.status}</span>
-                )}
+                    {status.label}
+                  </span>
+                  {g.status === "active" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 text-rose-600 dark:text-rose-400"
+                      disabled={revokeM.isPending}
+                      onClick={async () => {
+                        if (!window.confirm("Bu ruxsat bekor qilinsinmi?")) return;
+                        try {
+                          await revokeM.mutateAsync(g.id);
+                          toast({ title: "Ruxsat bekor qilindi" });
+                        } catch (err) {
+                          toast({
+                            title: "Xato",
+                            description: (err as Error).message,
+                            variant: "destructive",
+                          });
+                        }
+                      }}
+                    >
+                      <ShieldOff className="h-3.5 w-3.5" />
+                      Bekor qilish
+                    </Button>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">{status.hint}</span>
+                  )}
+                </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

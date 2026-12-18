@@ -6,6 +6,7 @@ import {
   Download,
   Trash2,
   FileText,
+  FileSpreadsheet,
   Hash,
   X,
   Image as ImageIcon,
@@ -43,6 +44,14 @@ function suggestLatinName(fileName: string) {
   if (cleaned.length >= 2) return cleaned.slice(0, 120);
   return "Document";
 }
+
+const UPLOAD_FORMATS = [
+  { label: "PDF", Icon: FileText, className: "bg-rose-500/10 text-rose-700 ring-rose-500/20 dark:text-rose-300" },
+  { label: "PNG", Icon: ImageIcon, className: "bg-sky-500/10 text-sky-700 ring-sky-500/20 dark:text-sky-300" },
+  { label: "JPG", Icon: ImageIcon, className: "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-300" },
+  { label: "DOC", Icon: FileText, className: "bg-violet-500/10 text-violet-700 ring-violet-500/20 dark:text-violet-300" },
+  { label: "XLS", Icon: FileSpreadsheet, className: "bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:text-emerald-300" },
+] as const;
 
 function extTone(ext: string) {
   if (ext === "pdf") return "bg-rose-500/15 text-rose-700 dark:text-rose-300";
@@ -493,45 +502,47 @@ export default function HujjatlarFolderPage() {
             onPickFiles(e.dataTransfer.files);
           }}
           className={cn(
-            "flex w-full flex-col items-stretch gap-4 rounded-[28px] border-2 border-dashed px-5 py-5 text-left transition sm:flex-row sm:items-center sm:px-6",
+            "relative flex w-full flex-col items-center overflow-hidden rounded-[28px] border px-5 py-8 text-center shadow-[0_10px_30px_-18px_rgba(15,39,68,0.35)] transition sm:px-8",
             dragging
-              ? "border-teal-500 bg-teal-500/10"
-              : "border-teal-600/35 bg-card hover:border-teal-600 hover:bg-teal-500/5",
+              ? "border-teal-500 bg-teal-500/10 ring-2 ring-teal-500/30"
+              : "border-teal-700/15 bg-card ring-1 ring-black/[0.04] hover:border-teal-600/40 hover:shadow-md dark:border-teal-400/20 dark:ring-white/5",
           )}
         >
+          <span className="pointer-events-none absolute inset-x-8 top-0 h-1 rounded-b-full bg-gradient-to-r from-transparent via-teal-600 to-transparent opacity-80" />
           <span
             className={cn(
-              "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ring-1",
+              "flex h-14 w-14 items-center justify-center rounded-2xl ring-1",
               tone.bg,
               tone.ring,
             )}
           >
             <Upload className={cn("h-6 w-6", tone.icon)} />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-bold text-foreground">
-              {uploadM.isPending ? "Fayl yuklanmoqda…" : "Fayl yuklash"}
-            </span>
-            <span className="mt-1 block text-sm text-muted-foreground">
-              Shu kartani bosing — fayl tanlash oynasi ochiladi. Yoki faylni shu yerga tashlang.
-            </span>
-            <span className="mt-3 flex flex-wrap gap-1.5">
-              {["PDF", "PNG", "JPG", "DOC", "XLS"].map((fmt) => (
-                <span
-                  key={fmt}
-                  className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-foreground"
-                >
-                  {fmt}
-                </span>
-              ))}
-            </span>
-            <span className="mt-2 block text-xs text-muted-foreground">
-              Nom majburiy va faqat lotincha · 1 ta fayl · ko‘pi bilan 25 MB · keyin tahrirlab bo‘lmaydi
-            </span>
+          <span className="mt-4 max-w-xl text-sm font-medium text-foreground">
+            {uploadM.isPending
+              ? "Fayl yuklanmoqda…"
+              : "Shu kartani bosing — fayl tanlash oynasi ochiladi. Yoki faylni shu yerga tashlang."}
           </span>
-          <span className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white">
+          <span className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {UPLOAD_FORMATS.map(({ label, Icon, className }) => (
+              <span
+                key={label}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1",
+                  className,
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </span>
+            ))}
+          </span>
+          <span className="mt-3 max-w-xl text-xs text-muted-foreground">
+            Nom majburiy va faqat lotincha · 1 ta fayl · ko‘pi bilan 25 MB · keyin tahrirlab bo‘lmaydi
+          </span>
+          <span className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white shadow-sm">
             <Upload className="h-4 w-4" />
-            Fayl tanlash
+            {uploadM.isPending ? "Yuklanmoqda…" : "Fayl tanlash"}
           </span>
         </button>
       ) : null}
@@ -566,7 +577,7 @@ export default function HujjatlarFolderPage() {
             hint={
               data.files.length === 0
                 ? caps?.canUpload
-                  ? "Yuqoridagi tugma yoki tashlash maydoni orqali yuklang."
+                  ? "Yuqoridagi tugma yoki yuklash kartasi orqali yuklang."
                   : "Bu papkada hali hujjat saqlanmagan."
                 : "Lotincha nom bilan qayta qidiring."
             }

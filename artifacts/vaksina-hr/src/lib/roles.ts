@@ -691,6 +691,16 @@ export function canManageDarsliklar(role?: string | null): boolean {
   return canManageSettings(role) || role === "trainer";
 }
 
+/** Online taqdimot — farmasevt, mudir, stajyor */
+export function canLearnOnlineTaqdimot(role?: string | null): boolean {
+  return role === "stajyor" || role === "farmasevt" || role === "mudir";
+}
+
+/** Online taqdimot joylash, e’lon va hisobot — admin, asoschi, direktor */
+export function canManageOnlineTaqdimot(role?: string | null): boolean {
+  return canManageSettings(role);
+}
+
 export function isStajyor(role?: string | null): boolean {
   return role === "stajyor";
 }

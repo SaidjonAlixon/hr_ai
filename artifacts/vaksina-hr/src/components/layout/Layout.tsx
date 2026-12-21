@@ -65,6 +65,7 @@ import {
   Activity,
   Gift,
   FolderOpen,
+  Presentation,
 } from 'lucide-react';
 import {
   useLogout,
@@ -98,7 +99,7 @@ import { useCall } from '@/lib/calls/engine';
 import { useI18n, navLabelForPath } from '@/i18n/I18nProvider';
 import { updateMyProfile } from '@/lib/face-id';
 import { VerifiedBadge, VerifiedName } from "@/components/VerifiedBadge";
-import { isHrManager, isHrRole, isHrOversight, isHrDirektor, isBlockedForHrDirektor, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewEmployeesFull, canViewDavomat, canViewUlanganlar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewOmborxona, canViewLogistika, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canManageStudents, canSeeAbet, canUseDocumentScanner, isBoshAdmin, hasDefaultHujjatlarAccess } from "@/lib/roles";
+import { isHrManager, isHrRole, isHrOversight, isHrDirektor, isBlockedForHrDirektor, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewEmployeesFull, canViewDavomat, canViewUlanganlar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewOmborxona, canViewLogistika, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canManageStudents, canSeeAbet, canUseDocumentScanner, isBoshAdmin, hasDefaultHujjatlarAccess, canLearnOnlineTaqdimot, canManageOnlineTaqdimot } from "@/lib/roles";
 import { useHujjatAccess } from "@/lib/hujjatlar-api";
 import { AI_CHAT_ENABLED } from "@/lib/chat-flag";
 import { useTelegramMiniAppChrome } from '@/pages/tg-entry';
@@ -172,6 +173,7 @@ const NAV_SECTIONS: {
       '/kirish',
       '/preboarding',
       '/darsliklar',
+      '/online-taqdimot',
       '/hujjatlar',
       '/atestatsiya',
       '/javob-olish',
@@ -272,6 +274,7 @@ const NAV_SECTIONS: {
       '/admin/kirish-videolar',
       '/admin/preboarding',
       '/admin/darsliklar',
+      '/admin/online-taqdimot',
       '/admin/atestatsiya',
       '/admin/atestatsiya/baza',
       '/admin/faces',
@@ -399,6 +402,7 @@ function linkToNavPath(linkUrl?: string | null): string | null {
   if (path.startsWith('/kirish')) return '/kirish';
   if (path.startsWith('/preboarding')) return '/preboarding';
   if (path.startsWith('/darsliklar')) return '/darsliklar';
+  if (path.startsWith('/online-taqdimot')) return '/online-taqdimot';
   if (path.startsWith('/atestatsiya')) return '/atestatsiya';
   if (path.startsWith('/interviews')) return '/candidates';
   if (path.startsWith('/admin/users')) return '/admin/users';
@@ -423,6 +427,7 @@ function linkToNavPath(linkUrl?: string | null): string | null {
   if (path.startsWith('/admin/kirish-videolar')) return '/admin/kirish-videolar';
   if (path.startsWith('/admin/preboarding')) return '/admin/preboarding';
   if (path.startsWith('/admin/darsliklar')) return '/admin/darsliklar';
+  if (path.startsWith('/admin/online-taqdimot')) return '/admin/online-taqdimot';
   if (path.startsWith('/admin/atestatsiya/baza')) return '/admin/atestatsiya/baza';
   if (path.startsWith('/admin/atestatsiya')) return '/admin/atestatsiya';
   if (path.startsWith('/dashboard')) return '/dashboard';
@@ -982,6 +987,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       const stajyorAllowed =
         location.startsWith('/kirish') ||
         location.startsWith('/darsliklar') ||
+        location.startsWith('/online-taqdimot') ||
         location.startsWith('/atestatsiya') ||
         location.startsWith('/javob-olish') ||
         location.startsWith('/reyting') ||
@@ -1055,6 +1061,9 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       setLocation('/dashboard');
     }
     if (location.startsWith('/admin/test') && !canManageSettings(user.role)) {
+      setLocation('/dashboard');
+    }
+    if (location.startsWith('/admin/online-taqdimot') && !canManageSettings(user.role)) {
       setLocation('/dashboard');
     }
     if (location.startsWith('/admin/scanner') && !canUseDocumentScanner(user.role)) {
@@ -1143,6 +1152,8 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
   const hisobNav = { name: 'Oylik hisob', path: '/hisobkitob', icon: Calculator };
   const reytingNav = { name: 'Reyting', path: '/reyting', icon: Trophy };
   const darsliklarNav = { name: 'Darsliklar', path: '/darsliklar', icon: BookOpen };
+  const onlineTaqdimotNav = { name: 'Online taqdimot', path: '/online-taqdimot', icon: Presentation };
+  const onlineTaqdimotAdminNav = { name: 'Online taqdimot', path: '/admin/online-taqdimot', icon: Presentation };
   const hujjatlarNav = { name: 'Hujjatlar', path: '/hujjatlar', icon: FolderOpen };
   const darslikJoylashNav = { name: 'Darslik joylash', path: '/admin/darsliklar', icon: Library };
   const oquvchilarNav = { name: 'O‘quvchilar', path: '/oquvchilar', icon: GraduationCap };
@@ -1186,6 +1197,17 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         { name: "Sovg'a", path: '/sovga', icon: Gift },
         ...next.slice(at),
       ];
+    }
+    if ((canLearnOnlineTaqdimot(role) || canManageOnlineTaqdimot(role)) && !next.some((i) => i.path === '/online-taqdimot')) {
+      const darslikIdx = next.findIndex((i) => i.path === '/darsliklar');
+      const dashIdx = next.findIndex((i) => i.path === '/dashboard');
+      const at = darslikIdx >= 0 ? darslikIdx + 1 : dashIdx >= 0 ? dashIdx + 1 : next.length;
+      next = [...next.slice(0, at), onlineTaqdimotNav, ...next.slice(at)];
+    }
+    if (canManageOnlineTaqdimot(role) && !next.some((i) => i.path === '/admin/online-taqdimot')) {
+      const joylashIdx = next.findIndex((i) => i.path === '/admin/darsliklar');
+      const at = joylashIdx >= 0 ? joylashIdx + 1 : next.length;
+      next = [...next.slice(0, at), onlineTaqdimotAdminNav, ...next.slice(at)];
     }
     // Hujjatlar — bosh admin / direktor yoki grant berilganlar
     if (canSeeHujjatlarNav && !next.some((i) => i.path === '/hujjatlar')) {

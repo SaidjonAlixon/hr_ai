@@ -48,6 +48,7 @@ const HujjatlarManagePage = lazyPage('/hujjatlar', () => import('./pages/hujjatl
 const HujjatlarAuditPage = lazyPage('/hujjatlar', () => import('./pages/hujjatlar/audit'));
 const KirishPage = lazyPage('/kirish', () => import('./pages/kirish/index'));
 const DarsliklarPage = lazyPage('/darsliklar', () => import('./pages/darsliklar/index'));
+const OnlineTaqdimotPage = lazyPage('/online-taqdimot', () => import('./pages/online-taqdimot/index'));
 const AtestatsiyaPage = lazyPage('/atestatsiya', () => import('./pages/atestatsiya/index'));
 const EhtiyojPage = lazyPage('/ehtiyoj', () => import('./pages/ehtiyoj/index'));
 const XodimKerakPage = lazyPage('/xodim-kerak', () => import('./pages/xodim-kerak/index'));
@@ -69,6 +70,7 @@ const AdminKirishVideosPage = lazyPage('/admin/kirish-videolar', () => import('.
 const AdminPreboardingPage = lazyPage('/admin/preboarding', () => import('./pages/admin/preboarding'));
 const PreboardingPage = lazyPage('/preboarding', () => import('./pages/preboarding/index'));
 const AdminDarsliklarPage = lazyPage('/admin/darsliklar', () => import('./pages/admin/darsliklar'));
+const AdminOnlineTaqdimotPage = lazyPage('/admin/online-taqdimot', () => import('./pages/admin/online-taqdimot'));
 const AdminAtestatsiyaPage = lazyPage('/admin/atestatsiya', () => import('./pages/admin/atestatsiya'));
 const AdminAtestatsiyaBazaPage = lazyPage('/admin/atestatsiya/baza', () => import('./pages/admin/atestatsiya-baza'));
 const AdminFacesPage = lazyPage('/admin/faces', () => import('./pages/admin/faces'));
@@ -347,6 +349,7 @@ function Router() {
       <ProtectedRoute path="/kirish" component={KirishPage} />
       <ProtectedRoute path="/preboarding" component={PreboardingPage} />
       <ProtectedRoute path="/darsliklar" component={DarsliklarPage} />
+      <ProtectedRoute path="/online-taqdimot" component={OnlineTaqdimotPage} />
       <ProtectedRoute path="/atestatsiya" component={AtestatsiyaPage} />
       <ProtectedRoute path="/ehtiyoj" component={EhtiyojPage} />
       <ProtectedRoute path="/xodim-kerak" component={XodimKerakPage} />
@@ -393,6 +396,7 @@ function Router() {
       <ProtectedRoute path="/admin/kirish-videolar" component={AdminKirishVideosPage} />
       <ProtectedRoute path="/admin/preboarding" component={AdminPreboardingPage} />
       <ProtectedRoute path="/admin/darsliklar" component={AdminDarsliklarPage} />
+      <ProtectedRoute path="/admin/online-taqdimot" component={AdminOnlineTaqdimotPage} />
       <ProtectedRoute path="/admin/atestatsiya/baza" component={AdminAtestatsiyaBazaPage} />
       <ProtectedRoute path="/admin/atestatsiya" component={AdminAtestatsiyaPage} />
       <ProtectedRoute path="/admin/faces" component={AdminFacesPage} />

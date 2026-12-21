@@ -105,8 +105,45 @@ export type OnlineTaqdimotManage = {
   }>;
 };
 
+export type OnlineTaqdimotStatsPerson = {
+  userId: number;
+  fullName: string;
+  roleLabel: string;
+  branch: string;
+  entered: boolean;
+  lessonsWatched: number;
+  lessonsTotal: number;
+  videoAvgPercent: number;
+  testsAttempted: number;
+  testsPassed: number;
+  testsFailed: number;
+  phase: string;
+  lastSeen: string;
+  finished: boolean;
+  telegramSent: boolean;
+};
+
+export type OnlineTaqdimotStatsDetail = {
+  userId: number;
+  lessonId: number;
+  fullName: string;
+  roleLabel: string;
+  branch: string;
+  lessonTitle: string;
+  passScore: number;
+  phase: string;
+  viewed: boolean;
+  videoPercent: number;
+  videoDone: string;
+  slidesOpened: string;
+  testAttempts: number;
+  bestScore: string;
+  testResult: string;
+};
+
 export type OnlineTaqdimotStats = {
   generatedAt: string;
+  filterLabel: string;
   audience: number;
   entered: number;
   notEntered: number;
@@ -125,23 +162,31 @@ export type OnlineTaqdimotStats = {
     failed: number;
     notStarted: number;
   }>;
-  people: Array<{
-    userId: number;
-    fullName: string;
-    roleLabel: string;
-    branch: string;
-    entered: boolean;
-    lessonsWatched: number;
-    lessonsTotal: number;
-    videoAvgPercent: number;
-    testsAttempted: number;
-    testsPassed: number;
-    testsFailed: number;
-    phase: string;
-    lastSeen: string;
-    finished: boolean;
-    telegramSent: boolean;
-  }>;
+  people: OnlineTaqdimotStatsPerson[];
+  details: OnlineTaqdimotStatsDetail[];
+};
+
+export type OnlineTaqdimotPreviewLesson = {
+  id: number;
+  title: string;
+  description: string;
+  youtubeId: string | null;
+  driveFileId: string | null;
+  slidesKind: string;
+  slidesUrl: string;
+  passScore: number;
+  published: boolean;
+  mandatory: boolean;
+  questions: Array<{ id: string; text: string; options: string[] }>;
+  hasTest: boolean;
+};
+
+export type OnlineTaqdimotReportFilter = {
+  q?: string;
+  view?: "all" | "seen" | "unseen";
+  lessonId?: string;
+  role?: string;
+  branch?: string;
 };
 
 export type OnlineTaqdimotLessonInput = {
@@ -270,6 +315,21 @@ export function useOnlineTaqdimotStats(enabled: boolean) {
   });
 }
 
+export function useOnlineTaqdimotPreview(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["online-taqdimot", "preview", id],
+    queryFn: () => apiFetch<{ preview: true; counted: false; lesson: OnlineTaqdimotPreviewLesson }>(`/online-taqdimot/manage/${id}/preview`),
+    enabled: enabled && id > 0,
+  });
+}
+
+export function submitOnlineTaqdimotPreviewTest(id: number, answers: Record<string, number>) {
+  return apiFetch<{ counted: false; result: { score: number; correct: number; total: number; passed: boolean; passScore: number } }>(
+    `/online-taqdimot/manage/${id}/preview-test`,
+    { method: "POST", body: JSON.stringify({ answers }) },
+  );
+}
+
 function useManageMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
@@ -315,8 +375,14 @@ export function useAnnounceOnlineTaqdimot() {
   );
 }
 
-export async function downloadOnlineTaqdimotReport(format: "xlsx" | "pdf") {
-  const res = await fetch(`/api/online-taqdimot/manage/stats/export?format=${format}`, { credentials: "include" });
+export async function downloadOnlineTaqdimotReport(format: "xlsx" | "pdf", filter: OnlineTaqdimotReportFilter = {}) {
+  const params = new URLSearchParams({ format });
+  if (filter.q) params.set("q", filter.q);
+  if (filter.view && filter.view !== "all") params.set("view", filter.view);
+  if (filter.lessonId) params.set("lessonId", filter.lessonId);
+  if (filter.role) params.set("role", filter.role);
+  if (filter.branch) params.set("branch", filter.branch);
+  const res = await fetch(`/api/online-taqdimot/manage/stats/export?${params.toString()}`, { credentials: "include" });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error((data as { error?: string }).error || "Hisobot yuklab olinmadi");

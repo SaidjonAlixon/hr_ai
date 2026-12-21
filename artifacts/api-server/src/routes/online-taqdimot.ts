@@ -26,6 +26,7 @@ import { logger } from "../lib/logger";
 import {
   buildOnlineTaqdimotPdf,
   buildOnlineTaqdimotXlsx,
+  filterOnlineTaqdimotReport,
   type OnlineTaqdimotReport,
 } from "../lib/online-taqdimot-export";
 
@@ -93,6 +94,21 @@ function manageLesson(row: LessonRow) {
     mandatory: row.mandatory,
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+function parseDraftQuestions(raw: unknown): OnlineTaqdimotQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item, i) => {
+    const q = item as Partial<OnlineTaqdimotQuestion>;
+    const options = Array.isArray(q.options) ? q.options.map((o) => String(o || "").trim()) : ["", ""];
+    const correctIndex = Number(q.correctIndex);
+    return {
+      id: String(q.id || `q-${i + 1}`),
+      text: String(q.text || "").trim(),
+      options: options.length ? options : ["", ""],
+      correctIndex: Number.isInteger(correctIndex) && correctIndex >= 0 ? correctIndex : 0,
+    };
+  });
 }
 
 function parseQuestions(raw: unknown): OnlineTaqdimotQuestion[] | string {
@@ -669,6 +685,70 @@ function requireManager(req: AuthRequest, res: Response) {
   return true;
 }
 
+router.get("/online-taqdimot/manage/:id/preview", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  try {
+    await ensureOnlineTaqdimotSchema();
+    if (!requireManager(req, res)) return;
+    const lesson = await requireLesson(Number(req.params.id), res, false);
+    if (!lesson) return;
+    const questions = lesson.questionsJson || [];
+    res.json({
+      preview: true,
+      counted: false,
+      lesson: {
+        id: lesson.id,
+        title: lesson.title,
+        description: lesson.description,
+        youtubeId: lesson.youtubeId || null,
+        driveFileId: lesson.driveFileId || null,
+        slidesKind: lesson.slidesKind || "file",
+        slidesUrl: lesson.slidesUrl || "",
+        passScore: lesson.passScore,
+        published: lesson.published,
+        mandatory: lesson.mandatory,
+        questions: publicQuestions(questions),
+        hasTest: questions.length > 0,
+      },
+    });
+  } catch (err) {
+    logger.error({ err }, "GET /online-taqdimot/manage/preview");
+    res.status(503).json({ error: "Dars ko‘rinishi yuklanmadi" });
+  }
+});
+
+router.post("/online-taqdimot/manage/:id/preview-test", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  try {
+    await ensureOnlineTaqdimotSchema();
+    if (!requireManager(req, res)) return;
+    const lesson = await requireLesson(Number(req.params.id), res, false);
+    if (!lesson) return;
+    const questions = lesson.questionsJson || [];
+    if (!questions.length) {
+      res.status(400).json({ error: "Bu darsda test yo‘q" });
+      return;
+    }
+    const answers = (req.body?.answers || {}) as Record<string, number>;
+    const unanswered = questions.filter((q) => !Number.isInteger(Number(answers[q.id])));
+    if (unanswered.length) {
+      res.status(400).json({ error: "Barcha savollarga javob bering" });
+      return;
+    }
+    let correct = 0;
+    for (const q of questions) {
+      if (Number(answers[q.id]) === q.correctIndex) correct += 1;
+    }
+    const score = Math.round((correct / questions.length) * 100);
+    const passScore = lesson.passScore || 70;
+    res.json({
+      counted: false,
+      result: { score, correct, total: questions.length, passed: score >= passScore, passScore },
+    });
+  } catch (err) {
+    logger.error({ err }, "POST /online-taqdimot/manage/preview-test");
+    res.status(503).json({ error: "Test tekshirilmadi" });
+  }
+});
+
 router.get("/online-taqdimot/manage", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   try {
     await ensureOnlineTaqdimotSchema();
@@ -712,25 +792,34 @@ function readLessonBody(body: Record<string, unknown>, res: Response) {
     res.status(400).json({ error: "Dars nomini kiriting" });
     return null;
   }
-  if (!youtubeUrl || !youtubeId) {
+  const published = Boolean(body.published);
+  if (youtubeUrl && !youtubeId) {
     res.status(400).json({ error: "Video uchun to‘g‘ri YouTube havolasini kiriting" });
     return null;
   }
-  if (!slidesUrl || !driveFileId) {
+  if (slidesUrl && !driveFileId) {
     res.status(400).json({ error: "Slayd uchun Google Drive yoki Google Slides havolasini kiriting" });
+    return null;
+  }
+  if (published && (!youtubeUrl || !youtubeId)) {
+    res.status(400).json({ error: "Nashr qilish uchun YouTube havolasini kiriting" });
+    return null;
+  }
+  if (published && (!slidesUrl || !driveFileId)) {
+    res.status(400).json({ error: "Nashr qilish uchun Google Drive yoki Slides havolasini kiriting" });
     return null;
   }
   if (passScore < 1 || passScore > 100) {
     res.status(400).json({ error: "O‘tish bali 1–100 oralig‘ida bo‘lsin" });
     return null;
   }
-  const questions = parseQuestions(body.questions ?? []);
+  const questions = published ? parseQuestions(body.questions ?? []) : parseDraftQuestions(body.questions ?? []);
   if (typeof questions === "string") {
     res.status(400).json({ error: questions });
     return null;
   }
-  if (!questions.length) {
-    res.status(400).json({ error: "Kamida 1 ta test savoli qo‘shing" });
+  if (published && !questions.length) {
+    res.status(400).json({ error: "Nashr qilish uchun kamida 1 ta test savoli qo‘shing" });
     return null;
   }
   return {
@@ -740,10 +829,10 @@ function readLessonBody(body: Record<string, unknown>, res: Response) {
     youtubeId,
     slidesUrl,
     driveFileId,
-    slidesKind: slidesKindOf(slidesUrl),
+    slidesKind: slidesUrl ? slidesKindOf(slidesUrl) : "file",
     questionsJson: questions,
     passScore,
-    published: Boolean(body.published),
+    published,
     mandatory: Boolean(body.mandatory),
   };
 }
@@ -1032,11 +1121,15 @@ async function buildReport(): Promise<OnlineTaqdimotReport> {
       const p = progressMap.get(key(user.id, lesson.id));
       const attempts = p?.testAttempts || 0;
       return {
+        userId: user.id,
+        lessonId: lesson.id,
         fullName: user.fullName,
         roleLabel: ROLE_LABEL[user.role] || user.role,
         branch: branchByUser.get(user.id) || "—",
         lessonTitle: lesson.title,
+        passScore: lesson.passScore,
         phase: phaseOf(p, (lesson.questionsJson || []).length > 0),
+        viewed: Boolean(p?.openedAt || (p?.videoPercent || 0) > 0 || p?.videoDone || p?.slidesOpened || (p?.testAttempts || 0) > 0),
         videoPercent: p?.videoPercent || 0,
         videoDone: p?.videoDone ? "Ha" : "Yo‘q",
         slidesOpened: p?.slidesOpened ? "Ha" : "Yo‘q",
@@ -1065,6 +1158,7 @@ async function buildReport(): Promise<OnlineTaqdimotReport> {
 
   return {
     generatedAt: new Date().toISOString(),
+    filterLabel: "Barcha xodimlar",
     audience: learners.length,
     entered: people.filter((p) => p.entered).length,
     notEntered: people.filter((p) => !p.entered).length,
@@ -1093,7 +1187,14 @@ router.get("/online-taqdimot/manage/stats/export", requireAuth, async (req: Auth
     await ensureOnlineTaqdimotSchema();
     if (!requireManager(req, res)) return;
     const format = String(req.query.format || "xlsx").toLowerCase();
-    const report = await buildReport();
+    const viewRaw = String(req.query.view || "all");
+    const report = filterOnlineTaqdimotReport(await buildReport(), {
+      q: String(req.query.q || ""),
+      view: viewRaw === "seen" || viewRaw === "unseen" ? viewRaw : "all",
+      lessonId: Number(req.query.lessonId) || undefined,
+      role: String(req.query.role || ""),
+      branch: String(req.query.branch || ""),
+    });
     const stamp = new Date().toISOString().slice(0, 10);
     if (format === "pdf") {
       const buf = await buildOnlineTaqdimotPdf(report);

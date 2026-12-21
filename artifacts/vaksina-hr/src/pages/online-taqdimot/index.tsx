@@ -15,6 +15,7 @@ import {
   useOnlineTaqdimotProgress,
   useOnlineTaqdimotSlides,
   useOpenOnlineTaqdimot,
+  submitOnlineTaqdimotPreviewTest,
   useSubmitOnlineTaqdimotTest,
   type OnlineTaqdimotLesson,
 } from "@/lib/online-taqdimot-api";
@@ -230,6 +231,33 @@ export default function OnlineTaqdimotPage() {
 
   const onSubmit = async () => {
     if (!lesson) return;
+    if (preview) {
+      if (lesson.questions.some((q) => answers[q.id] == null)) {
+        toast({ title: "Barcha savollarga javob bering", variant: "destructive" });
+        return;
+      }
+      try {
+        const data = await submitOnlineTaqdimotPreviewTest(lesson.id, answers);
+        setResult(data.result);
+        toast({
+          title: data.result.passed ? "Ko‘rish testi o‘tdi" : "Ko‘rish testida ball yetmadi",
+          description: `Ball: ${data.result.score} / 100. Bu natija statistikaga yozilmadi.`,
+          variant: data.result.passed ? "default" : "destructive",
+        });
+        if (!data.result.passed) {
+          setPage("study");
+          setWatchPercent(0);
+          setPreviewVideoDone(false);
+          setPreviewSlidesDone(false);
+          setAskReady(false);
+          setAnswers({});
+          setVideoCycle((n) => n + 1);
+        }
+      } catch (e) {
+        toast({ title: "Test tekshirilmadi", description: e instanceof Error ? e.message : "", variant: "destructive" });
+      }
+      return;
+    }
     try {
       const data = await submitTest.mutateAsync({ id: lesson.id, answers });
       setResult(data.result);
@@ -271,6 +299,11 @@ export default function OnlineTaqdimotPage() {
             </Button>
           ) : null}
         </div>
+        {preview ? (
+          <p className="mt-3 rounded-2xl bg-sky-50 px-3 py-2 text-sm font-medium text-sky-800">
+            Siz admin sifatida ko‘ryapsiz. Video, taqdimot va testni ishlashingiz mumkin. Bu statistikaga yozilmaydi.
+          </p>
+        ) : null}
         {me.data?.mandatory ? (
           <p className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
             Bu taqdimot hozir majburiy. Video, slayd va testni yakunlang.
@@ -585,7 +618,7 @@ export default function OnlineTaqdimotPage() {
                                 className="mt-1"
                                 name={q.id}
                                 checked={answers[q.id] === oi}
-                                disabled={!learner || preview || passed}
+                                disabled={(!learner && !preview) || passed || Boolean(preview && result?.passed)}
                                 onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: oi }))}
                               />
                               <span>{opt}</span>
@@ -594,13 +627,13 @@ export default function OnlineTaqdimotPage() {
                         </div>
                       </div>
                     ))}
-                    {learner && !preview && !passed ? (
+                    {(learner || preview) && !passed && !(preview && result?.passed) ? (
                       <Button
                         className="h-11 w-full rounded-full bg-[#2AABEE] hover:bg-[#229ED9] sm:w-auto sm:px-8"
                         disabled={submitTest.isPending}
                         onClick={() => void onSubmit()}
                       >
-                        Testni topshirish
+                        {preview ? "Testni tekshirish" : "Testni topshirish"}
                       </Button>
                     ) : null}
                     {passed && nextLesson ? (
@@ -619,7 +652,7 @@ export default function OnlineTaqdimotPage() {
                         Hisobot va yakunlash
                       </Button>
                     ) : null}
-                    {preview ? <p className="text-xs text-muted-foreground">Ko‘rish rejimi: test topshirilmaydi.</p> : null}
+                    {preview ? <p className="text-xs text-muted-foreground">Ko‘rish rejimi: test ishlanadi, lekin statistikaga yozilmaydi.</p> : null}
                   </div>
                 </section>
               )}

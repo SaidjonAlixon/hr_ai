@@ -35,11 +35,15 @@ export type OnlineTaqdimotPersonRow = {
 };
 
 export type OnlineTaqdimotDetailRow = {
+  userId: number;
+  lessonId: number;
   fullName: string;
   roleLabel: string;
   branch: string;
   lessonTitle: string;
+  passScore: number;
   phase: string;
+  viewed: boolean;
   videoPercent: number;
   videoDone: string;
   slidesOpened: string;
@@ -50,6 +54,7 @@ export type OnlineTaqdimotDetailRow = {
 
 export type OnlineTaqdimotReport = {
   generatedAt: string;
+  filterLabel: string;
   audience: number;
   entered: number;
   notEntered: number;
@@ -60,6 +65,79 @@ export type OnlineTaqdimotReport = {
   people: OnlineTaqdimotPersonRow[];
   details: OnlineTaqdimotDetailRow[];
 };
+
+export type OnlineTaqdimotReportFilter = {
+  q?: string;
+  view?: "all" | "seen" | "unseen";
+  lessonId?: number;
+  role?: string;
+  branch?: string;
+};
+
+function personViewed(report: OnlineTaqdimotReport, userId: number, lessonId?: number) {
+  const rows = report.details.filter((row) => row.userId === userId && (!lessonId || row.lessonId === lessonId));
+  if (lessonId) return rows.some((row) => row.viewed);
+  return rows.some((row) => row.viewed) || Boolean(report.people.find((person) => person.userId === userId)?.entered);
+}
+
+export function filterOnlineTaqdimotReport(report: OnlineTaqdimotReport, filter: OnlineTaqdimotReportFilter): OnlineTaqdimotReport {
+  const q = String(filter.q || "").trim().toLowerCase();
+  const view = filter.view === "seen" || filter.view === "unseen" ? filter.view : "all";
+  const lessonId = filter.lessonId && filter.lessonId > 0 ? filter.lessonId : undefined;
+  const role = String(filter.role || "").trim();
+  const branch = String(filter.branch || "").trim();
+  const people = report.people
+    .filter((person) => {
+      if (q && !`${person.fullName} ${person.roleLabel} ${person.branch} ${person.phase}`.toLowerCase().includes(q)) return false;
+      if (role && person.roleLabel !== role) return false;
+      if (branch && person.branch !== branch) return false;
+      const seen = personViewed(report, person.userId, lessonId);
+      if (view === "seen" && !seen) return false;
+      if (view === "unseen" && seen) return false;
+      return true;
+    })
+    .map((person) => ({ ...person, entered: personViewed(report, person.userId, lessonId) }));
+  const ids = new Set(people.map((person) => person.userId));
+  const details = report.details.filter((row) => ids.has(row.userId) && (!lessonId || row.lessonId === lessonId));
+  const lessons = report.lessons
+    .filter((lesson) => !lessonId || lesson.id === lessonId)
+    .map((lesson) => {
+      const rows = details.filter((row) => row.lessonId === lesson.id);
+      return {
+        ...lesson,
+        videoWatchers: rows.filter((row) => row.videoPercent > 0 || row.videoDone === "Ha").length,
+        videoDone: rows.filter((row) => row.videoDone === "Ha").length,
+        slidesOpened: rows.filter((row) => row.slidesOpened === "Ha").length,
+        testTakers: rows.filter((row) => row.testAttempts > 0).length,
+        passed: rows.filter((row) => row.testResult === "Topdi").length,
+        failed: rows.filter((row) => row.testResult === "Topolmadi").length,
+        notStarted: rows.filter((row) => !row.viewed).length,
+      };
+    });
+  const labels = [
+    view === "seen" ? "Faqat ko‘rganlar" : view === "unseen" ? "Faqat ko‘rmaganlar" : "Barcha xodimlar",
+    lessonId ? report.lessons.find((lesson) => lesson.id === lessonId)?.title || "Tanlangan dars" : "",
+    role,
+    branch,
+    q ? `Qidiruv: ${q}` : "",
+  ].filter(Boolean);
+  return {
+    ...report,
+    filterLabel: labels.join(" · "),
+    audience: people.length,
+    entered: people.filter((person) => personViewed(report, person.userId, lessonId)).length,
+    notEntered: people.filter((person) => !personViewed(report, person.userId, lessonId)).length,
+    videoDonePeople: people.filter((person) => details.some((row) => row.userId === person.userId && row.videoDone === "Ha")).length,
+    passedPeople: people.filter((person) => {
+      const rows = details.filter((row) => row.userId === person.userId);
+      return rows.length > 0 && rows.every((row) => row.testResult === "Topdi");
+    }).length,
+    finishedPeople: people.filter((person) => person.finished).length,
+    lessons,
+    people,
+    details,
+  };
+}
 
 function stamp(iso: string) {
   const d = new Date(iso);
@@ -88,9 +166,10 @@ export async function buildOnlineTaqdimotXlsx(report: OnlineTaqdimotReport) {
   header(sum);
   const summaryRows: Array<[string, string | number]> = [
     ["Hisobot vaqti", stamp(report.generatedAt)],
+    ["Filter", report.filterLabel || "Barcha xodimlar"],
     ["Jami xodim (farmasevt, mudir, stajyor)", report.audience],
-    ["Taqdimotga kirganlar", report.entered],
-    ["Kirmaganlar", report.notEntered],
+    ["Ko‘rganlar", report.entered],
+    ["Ko‘rmaganlar", report.notEntered],
     ["Kamida 1 videoni oxirigacha ko‘rganlar", report.videoDonePeople],
     ["Barcha majburiy/nashr darslarni topshirganlar", report.passedPeople],
     ["Darsliklar soni", report.lessons.length],
@@ -135,12 +214,32 @@ export async function buildOnlineTaqdimotXlsx(report: OnlineTaqdimotReport) {
   }
   people.autoFilter = { from: "A1", to: "N1" };
 
-  const detail = wb.addWorksheet("Darslar kesimi");
+  const addPeopleSheet = (name: string, rows: OnlineTaqdimotPersonRow[], color: string) => {
+    const sheet = wb.addWorksheet(name);
+    sheet.columns = people.columns;
+    header(sheet, color);
+    for (const row of rows) {
+      sheet.addRow({
+        ...row,
+        entered: row.entered ? "Ha" : "Yo‘q",
+        finished: row.finished ? "Ha" : "Yo‘q",
+        telegramSent: row.telegramSent ? "Yuborilgan" : "Yo‘q",
+        lastSeen: row.lastSeen ? stamp(row.lastSeen) : "—",
+      });
+    }
+    sheet.autoFilter = { from: "A1", to: "N1" };
+  };
+  addPeopleSheet("Ko‘rganlar", report.people.filter((row) => row.entered), "FF047857");
+  addPeopleSheet("Ko‘rmaganlar", report.people.filter((row) => !row.entered), "FFB45309");
+
+  const detail = wb.addWorksheet("Har bir dars");
   detail.columns = [
     { header: "F.I.Sh.", key: "fullName", width: 28 },
     { header: "Lavozim", key: "roleLabel", width: 14 },
     { header: "Filial", key: "branch", width: 22 },
     { header: "Dars", key: "lessonTitle", width: 32 },
+    { header: "O‘tish bali", key: "passScore", width: 12 },
+    { header: "Ko‘rgan", key: "viewed", width: 12 },
     { header: "Bosqich", key: "phase", width: 16 },
     { header: "Video %", key: "videoPercent", width: 12 },
     { header: "Video 100%", key: "videoDone", width: 12 },
@@ -150,8 +249,10 @@ export async function buildOnlineTaqdimotXlsx(report: OnlineTaqdimotReport) {
     { header: "Test natijasi", key: "testResult", width: 16 },
   ];
   header(detail, "FF7C3AED");
-  for (const row of report.details) detail.addRow(row);
-  detail.autoFilter = { from: "A1", to: "K1" };
+  for (const row of report.details) {
+    detail.addRow({ ...row, viewed: row.viewed ? "Ha" : "Yo‘q" });
+  }
+  detail.autoFilter = { from: "A1", to: "M1" };
 
   const buf = await wb.xlsx.writeBuffer();
   return Buffer.from(buf);
@@ -258,8 +359,9 @@ export async function buildOnlineTaqdimotPdf(report: OnlineTaqdimotReport) {
     ],
     [
       ["Jami xodim (farmasevt, mudir, stajyor)", String(report.audience)],
-      ["Taqdimotga kirganlar", String(report.entered)],
-      ["Kirmaganlar", String(report.notEntered)],
+      ["Filter", report.filterLabel || "Barcha xodimlar"],
+      ["Ko‘rganlar", String(report.entered)],
+      ["Ko‘rmaganlar", String(report.notEntered)],
       ["Kamida 1 videoni oxirigacha ko‘rganlar", String(report.videoDonePeople)],
       ["Barcha nashr darslarni topshirganlar", String(report.passedPeople)],
       ["Yakunlab, hisobotini yuborganlar", String(report.finishedPeople)],
@@ -308,7 +410,7 @@ export async function buildOnlineTaqdimotPdf(report: OnlineTaqdimotReport) {
     doc,
     font,
     bold,
-    "VAKSINA HR  ·  Online taqdimot — darslar kesimi",
+    "VAKSINA HR  ·  Online taqdimot — har bir dars",
     `${report.details.length} qator`,
     [
       { title: "F.I.Sh.", w: 120 },

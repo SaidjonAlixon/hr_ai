@@ -250,7 +250,9 @@ export default function HujjatlarPermissionsPage() {
         <h2 className="mb-4 text-sm font-semibold text-foreground">Yangi ruxsat</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-3 sm:col-span-2">
-            <label className="block text-sm text-muted-foreground">Xodim qidirish</label>
+            <label className="block text-sm text-muted-foreground">
+              Xodim qidirish <span className="text-xs">(faqat ofis xodimlari)</span>
+            </label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input

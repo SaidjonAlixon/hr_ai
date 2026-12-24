@@ -25,6 +25,7 @@ import { startScannerDocsSweepJob } from "./jobs/scanner-docs-sweep";
 import { startVaksinamedAttendanceJob } from "./jobs/vaksinamed-attendance";
 import { startAiCallSchedulerJob } from "./jobs/ai-call-scheduler";
 import { startBirthdayJob } from "./jobs/birthday";
+import { ensureLatinPersonNames } from "./lib/latin-name";
 
 /** Vercel sets VERCEL=1 — serverless uses exported app, no listen. */
 const isVercel = process.env.VERCEL === "1" || process.env.VERCEL === "true";
@@ -80,6 +81,7 @@ if (!isVercel) {
     startVaksinamedAttendanceJob();
     startAiCallSchedulerJob();
     startBirthdayJob();
+    void ensureLatinPersonNames();
   });
 }
 

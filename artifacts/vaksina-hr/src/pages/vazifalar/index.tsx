@@ -94,6 +94,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { ResponsivePickerContent } from "@/components/vazifalar/ResponsivePickerContent";
+import { sortByName } from "@/lib/latin-name";
 import {
   Command,
   CommandEmpty,
@@ -784,7 +786,10 @@ export default function VazifalarPage() {
         };
       });
 
-    return [...u, ...e].filter((o) => o.name);
+    return sortByName(
+      [...u, ...e].filter((o) => o.name),
+      (o) => o.name,
+    );
   }, [users, employees, user?.id]);
 
   useEffect(() => {
@@ -2171,16 +2176,16 @@ export default function VazifalarPage() {
               {kpi.total} ta · {kpi.overdue > 0 ? `${kpi.overdue} kechikkan` : "navbatda"}
             </p>
         </div>
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex w-full flex-row items-center gap-2 sm:w-auto sm:flex-wrap">
             <div
               role="tablist"
               aria-label={t("tasks.title")}
-              className="inline-flex max-w-full items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-2xl border border-border/70 bg-card p-1 shadow-[0_1px_2px_rgba(15,39,68,0.05),0_6px_20px_-10px_rgba(15,39,68,0.18)] dark:shadow-black/20"
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto sm:inline-flex sm:max-w-full sm:flex-none overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-2xl border border-border/70 bg-card p-1 shadow-[0_1px_2px_rgba(15,39,68,0.05),0_6px_20px_-10px_rgba(15,39,68,0.18)] dark:shadow-black/20"
             >
               {viewTabs.map((tab) => {
                 const active = tab.id !== "analytics" && viewMode === tab.id;
                 const className = cn(
-                  "group relative inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-2.5 text-[13px] font-semibold transition-all duration-200 sm:px-3.5",
+                  "group relative inline-flex h-9 flex-1 shrink-0 items-center justify-center gap-2 rounded-xl px-2.5 text-[13px] font-semibold transition-all duration-200 sm:flex-none sm:justify-start sm:px-3.5",
                   active
                     ? "bg-gradient-to-b from-[#0f4a74] to-[#0b3a5c] text-white shadow-md shadow-[#0b3a5c]/30 dark:from-primary dark:to-primary dark:text-primary-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -2230,16 +2235,16 @@ export default function VazifalarPage() {
               aria-pressed={topPinned}
               title={topPinned ? "Statistika va filtrlarni yig‘ish — vazifalar to‘liq ko‘rinadi" : "Statistika va filtrlarni ochish (pin)"}
               className={cn(
-                "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border px-3 text-[12.5px] font-semibold transition",
+                "relative inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-2xl border text-[12.5px] font-semibold transition sm:w-auto sm:px-3",
                 topPinned
                   ? "border-border/70 bg-card text-muted-foreground hover:text-foreground"
                   : "border-[#0b3a5c]/40 bg-[#0b3a5c]/[0.06] text-[#0b3a5c] dark:border-sky-400/40 dark:text-sky-300",
               )}
             >
               {topPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
-              <span>{topPinned ? "Yig‘ish" : "Panel"}</span>
+              <span className="hidden sm:inline">{topPinned ? "Yig‘ish" : "Panel"}</span>
               {!topPinned && activeFilterCount > 0 ? (
-                <span className="rounded-full bg-[#0b3a5c] px-1.5 py-px text-[10px] font-bold tabular-nums text-white dark:bg-sky-400 dark:text-slate-950">
+                <span className="absolute -right-1 -top-1 rounded-full bg-[#0b3a5c] px-1.5 py-px text-[10px] font-bold tabular-nums text-white sm:static dark:bg-sky-400 dark:text-slate-950">
                   {activeFilterCount}
                 </span>
               ) : null}
@@ -2263,7 +2268,7 @@ export default function VazifalarPage() {
         {topPinned ? (
         <div className="shrink-0 space-y-2 px-3 pt-2.5 md:px-5">
         {/* KPI — bosilganda faqat shu holatdagi vazifalar */}
-        <div className="flex gap-2 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:gap-2 md:overflow-visible md:pb-0 xl:grid-cols-6">
+        <div className="grid grid-cols-3 gap-1.5 md:gap-2 xl:grid-cols-6">
           {kpiCards.map((card) => {
             const Icon = card.icon;
             const targetCol = card.col;
@@ -2293,14 +2298,14 @@ export default function VazifalarPage() {
                 }}
                 title={active ? B.activeHint : B.clickHint}
                 className={cn(
-                  "group relative flex min-w-[140px] shrink-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card px-2.5 py-2 text-left shadow-[0_1px_2px_rgba(15,39,68,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-[0_2px_4px_rgba(15,39,68,0.05),0_10px_24px_-16px_rgba(15,39,68,0.35)] md:min-w-0 md:px-3 md:py-2 dark:shadow-black/20",
+                  "group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card px-2.5 pb-1.5 pt-2.5 text-left active:scale-[.98] md:pb-2 md:pt-2 shadow-[0_1px_2px_rgba(15,39,68,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-[0_2px_4px_rgba(15,39,68,0.05),0_10px_24px_-16px_rgba(15,39,68,0.35)] md:min-w-0 md:px-3 md:py-2 dark:shadow-black/20",
                   active &&
                     "border-[#0b3a5c]/45 ring-2 ring-[#0b3a5c]/15 dark:border-sky-400/50 dark:ring-sky-400/20",
                 )}
               >
                 <span
                   className={cn(
-                    "pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-0 transition-opacity group-hover:opacity-100",
+                    "pointer-events-none absolute inset-x-0 top-0 h-[3px] opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100",
                     card.bar,
                     active && "opacity-100",
                   )}
@@ -2308,7 +2313,7 @@ export default function VazifalarPage() {
                 <div className="flex items-center gap-2.5 md:gap-3">
                   <span
                     className={cn(
-                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 transition-transform duration-200 group-hover:scale-105",
+                      "hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 transition-transform duration-200 group-hover:scale-105 md:flex",
                       card.tone,
                     )}
                   >
@@ -2328,7 +2333,7 @@ export default function VazifalarPage() {
                     </p>
                   </div>
                   {active ? (
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center self-start rounded-full bg-[#0b3a5c] text-white shadow-sm dark:bg-sky-400 dark:text-slate-950">
+                    <span className="absolute right-1.5 top-1.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#0b3a5c] text-white shadow-sm md:static md:h-5 md:w-5 md:self-start dark:bg-sky-400 dark:text-slate-950">
                       <Check className="h-3 w-3" strokeWidth={3} />
                     </span>
                   ) : null}
@@ -2436,10 +2441,16 @@ export default function VazifalarPage() {
                     )}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent
-                  className="z-[80] w-[min(100vw-2rem,360px)] overflow-hidden rounded-xl border border-border p-0 shadow-xl"
-                  align="start"
-                  sideOffset={6}
+                <ResponsivePickerContent
+                  isMobile={isMobile}
+                  open={staffPickerOpen}
+                  onOpenChange={(o) => {
+                    setStaffPickerOpen(o);
+                    if (!o) setStaffPickerQ("");
+                  }}
+                  title={t("tasks.filterByAssignee")}
+                  subtitle={canBrowseAll ? `${filteredStaffPickerOptions.length} ta xodim` : undefined}
+                  className="z-[80] w-[min(100vw-2rem,360px)] overflow-hidden rounded-xl border border-border shadow-xl"
                 >
                   <Command shouldFilter={false}>
                     <CommandInput
@@ -2551,7 +2562,7 @@ export default function VazifalarPage() {
                       ) : null}
                     </CommandList>
                   </Command>
-                </PopoverContent>
+                </ResponsivePickerContent>
               </Popover>
 
               {/* 2. Bo‘lim */}
@@ -2578,10 +2589,16 @@ export default function VazifalarPage() {
                     <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent
-                  className="z-[80] w-[min(100vw-2rem,280px)] overflow-hidden rounded-xl p-0 shadow-xl"
-                  align="start"
-                  sideOffset={6}
+                <ResponsivePickerContent
+                  isMobile={isMobile}
+                  open={deptPickerOpen}
+                  onOpenChange={(o) => {
+                    setDeptPickerOpen(o);
+                    if (!o) setDeptPickerQ("");
+                  }}
+                  title={t("tasks.filter.allBranches")}
+                  subtitle={`${branchOptions.length} ta`}
+                  className="z-[80] w-[min(100vw-2rem,280px)] overflow-hidden rounded-xl shadow-xl"
                 >
                   <Command shouldFilter={false}>
                     <CommandInput
@@ -2640,7 +2657,7 @@ export default function VazifalarPage() {
                       </CommandGroup>
                     </CommandList>
                   </Command>
-                </PopoverContent>
+                </ResponsivePickerContent>
               </Popover>
 
               {/* 3. Ofis / Dorixona */}

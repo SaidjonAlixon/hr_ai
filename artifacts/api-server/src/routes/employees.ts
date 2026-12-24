@@ -33,6 +33,7 @@ import {
   TAMOJNI_SKLAD_DEPARTMENT_NAME,
 } from "../lib/tamojni-sklad";
 import { ensureDepartmentByName } from "../lib/role-departments";
+import { sortByFullName } from "../lib/latin-name";
 import { isSkladlarHead, OMBORXONA_DEPARTMENT_NAME, SKLAD_ROLES } from "../lib/skladlar";
 import { displayBranchName } from "../lib/geo-location";
 import { scriptIncludes } from "../lib/script-search";
@@ -626,16 +627,16 @@ router.get("/employees", requireAuth, async (req: AuthRequest, res): Promise<voi
     // Distribyutsiya HR/rahbar — Tamojni sklad xodimlarini ham ko‘radi
     if (deptHeadScoped) {
       const enriched = await enrichMany(filtered);
-      res.json(await scopeDeptHeadStaff(enriched, userId!, role));
+      res.json(sortByFullName(await scopeDeptHeadStaff(enriched, userId!, role)));
       return;
     }
     const enriched = await enrichMany(filtered);
     if (role === "tamojni") {
       const tamojniDeptId = await ensureTamojniSkladDepartmentId();
-      res.json(enriched.filter((e) => isTamojniDepartmentMember(e, tamojniDeptId)));
+      res.json(sortByFullName(enriched.filter((e) => isTamojniDepartmentMember(e, tamojniDeptId))));
       return;
     }
-    res.json(enriched);
+    res.json(sortByFullName(enriched));
   } catch (err) {
     console.error("GET /employees error:", err);
     res.status(503).json({ error: "Xodimlar ro‘yxati yuklanmadi — birozdan keyin qayta urinib ko‘ring" });

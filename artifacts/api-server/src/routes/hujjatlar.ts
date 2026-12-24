@@ -23,6 +23,7 @@ import { ensureHujjatlarSchema } from "../lib/ensure-schema";
 import {
   expireStaleGrants,
   hasFullHujjatAccess,
+  isHujjatGrantableRole,
   loadUserBrief,
   logHujjatAccess,
   resolveHujjatCaps,
@@ -1489,18 +1490,19 @@ router.get("/hujjatlar/permissions", requireAuth, async (req: AuthRequest, res):
       )
       .orderBy(desc(documentPermissionsTable.grantedAt));
 
-    const users = await db
-      .select({
-        id: usersTable.id,
-        fullName: usersTable.fullName,
-        role: usersTable.role,
-        login: usersTable.login,
-        status: usersTable.status,
-      })
-      .from(usersTable)
-      .where(eq(usersTable.status, "active"))
-      .orderBy(asc(usersTable.fullName))
-      .limit(500);
+    const users = (
+      await db
+        .select({
+          id: usersTable.id,
+          fullName: usersTable.fullName,
+          role: usersTable.role,
+          login: usersTable.login,
+          status: usersTable.status,
+        })
+        .from(usersTable)
+        .where(eq(usersTable.status, "active"))
+        .orderBy(asc(usersTable.fullName))
+    ).filter((u) => isHujjatGrantableRole(u.role));
 
     const sections = await db
       .select()
@@ -1557,6 +1559,10 @@ router.post("/hujjatlar/permissions", requireAuth, async (req: AuthRequest, res)
     const target = await loadUserBrief(targetUserId);
     if (!target) {
       res.status(404).json({ error: "Xodim topilmadi" });
+      return;
+    }
+    if (!isHujjatGrantableRole(target.role)) {
+      res.status(400).json({ error: "Hujjatlar ruxsati faqat ofis xodimlariga beriladi" });
       return;
     }
 

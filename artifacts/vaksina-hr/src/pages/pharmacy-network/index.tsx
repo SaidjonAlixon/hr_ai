@@ -14,6 +14,7 @@ import {
 } from '../../lib/staffing-api';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { LatinNameInput } from "@/components/LatinNameInput";
 import { Skeleton } from '../../components/ui/skeleton';
 import {
   Dialog,
@@ -2614,7 +2615,7 @@ const openEditor = (person: Employee, e?: React.MouseEvent) => {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Ism</Label>
-                <Input
+                <LatinNameInput
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   placeholder="Dilnoza"
@@ -2622,7 +2623,7 @@ const openEditor = (person: Employee, e?: React.MouseEvent) => {
               </div>
               <div className="space-y-1.5">
                 <Label>Familiya</Label>
-                <Input
+                <LatinNameInput
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   placeholder="Xushboqova"

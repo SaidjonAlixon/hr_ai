@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LatinNameInput } from "@/components/LatinNameInput";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -596,7 +597,7 @@ export default function DistribyutsiyaPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1.5">
                     <Label className="text-xs">Familiya</Label>
-                    <Input
+                    <LatinNameInput
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
                       className="h-10 rounded-xl"
@@ -605,7 +606,7 @@ export default function DistribyutsiyaPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Ism</Label>
-                    <Input
+                    <LatinNameInput
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
                       className="h-10 rounded-xl"

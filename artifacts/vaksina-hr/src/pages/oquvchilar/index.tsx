@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LatinNameInput } from "@/components/LatinNameInput";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -587,7 +588,7 @@ export default function OquvchilarPage() {
           >
             <div className="space-y-1.5">
               <Label>Familiya *</Label>
-              <Input
+              <LatinNameInput
                 autoFocus
                 value={form.lastName}
                 placeholder="Aliyev"
@@ -596,7 +597,7 @@ export default function OquvchilarPage() {
             </div>
             <div className="space-y-1.5">
               <Label>Ism *</Label>
-              <Input
+              <LatinNameInput
                 value={form.firstName}
                 placeholder="Sardor"
                 onChange={(e) => setForm({ ...form, firstName: e.target.value })}
@@ -740,7 +741,7 @@ export default function OquvchilarPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Ism-familiya</Label>
-              <Input value={editForm.fullName} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} />
+              <LatinNameInput value={editForm.fullName} onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label>Telefon</Label>

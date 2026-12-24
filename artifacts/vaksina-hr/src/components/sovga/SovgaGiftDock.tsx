@@ -149,31 +149,33 @@ export function SovgaGiftDock() {
         <>
           <div className="sovga-global-dock">
             <div className="sovga-global-card">
-              <p className="sovga-global-card__title">Sizning sovg‘angiz</p>
               <img
                 src={`${BASE}vaksina_sovga.png`}
                 alt="Vaksina Med sovg‘a qutisi"
                 className="sovga-global-card__img"
                 draggable={false}
               />
-              <div className="sovga-global-card__actions">
-                <button
-                  type="button"
-                  className="sovga-global-btn sovga-global-btn--now"
-                  onClick={handleOpenNow}
-                  disabled={opening}
-                >
-                  <Gift className="h-4 w-4" />
-                  Hozir ochish
-                </button>
-                <button
-                  type="button"
-                  className="sovga-global-btn sovga-global-btn--later"
-                  onClick={handleLater}
-                  disabled={opening}
-                >
-                  Keyin
-                </button>
+              <div className="sovga-global-card__body">
+                <p className="sovga-global-card__title">Sizga sovg‘a bor</p>
+                <div className="sovga-global-card__actions">
+                  <button
+                    type="button"
+                    className="sovga-global-btn sovga-global-btn--now"
+                    onClick={handleOpenNow}
+                    disabled={opening}
+                  >
+                    <Gift className="h-3 w-3" />
+                    Ochish
+                  </button>
+                  <button
+                    type="button"
+                    className="sovga-global-btn sovga-global-btn--later"
+                    onClick={handleLater}
+                    disabled={opening}
+                  >
+                    Keyin
+                  </button>
+                </div>
               </div>
             </div>
           </div>

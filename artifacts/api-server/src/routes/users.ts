@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, asc, desc, ne } from "drizzle-orm";
 import { scriptIncludes } from "../lib/script-search";
+import { sortByFullName } from "../lib/latin-name";
 import ExcelJS from "exceljs";
 import { db, usersTable, departmentsTable, employeesTable, dismissedStaffTable } from "@workspace/db";
 import type { AuthRequest } from "../middlewares/auth";
@@ -275,7 +276,7 @@ router.get("/users", async (req, res): Promise<void> => {
   if (rows.some((r) => r.status === "terminated")) {
     void sweepDismissedUsers().catch(() => 0);
   }
-  const visible = rows.filter((r) => r.status !== "terminated" && !isStudentRole(r.role));
+  const visible = sortByFullName(rows.filter((r) => r.status !== "terminated" && !isStudentRole(r.role)));
   res.json(
     search
       ? visible.filter((r) => scriptIncludes([r.fullName, r.login, r.phone, r.departmentName].filter(Boolean).join(" "), search))

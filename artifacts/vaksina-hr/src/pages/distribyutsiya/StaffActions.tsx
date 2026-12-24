@@ -3,6 +3,7 @@ import { Loader2, MessageSquareText, Pencil, Send, Trash2, UserX } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { LatinNameInput } from "@/components/LatinNameInput";
 import { Textarea } from "@/components/ui/textarea";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -218,7 +219,7 @@ export function EditDistribStaffButton({
             <div className="space-y-3">
               <div>
                 <Label className="text-xs">F.I.Sh. *</Label>
-                <Input
+                <LatinNameInput
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="mt-1"
@@ -352,7 +353,7 @@ export function EditTamojniStaffButton({ row }: { row: TamojniStaffRow }) {
             <div className="space-y-3">
               <div>
                 <Label className="text-xs">F.I.Sh. *</Label>
-                <Input value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1" />
+                <LatinNameInput value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1" />
               </div>
               <div>
                 <Label className="text-xs">Telefon</Label>

@@ -145,6 +145,22 @@ export async function logHujjatAccess(opts: {
   });
 }
 
+/** Hujjatlar ruxsati faqat ofis xodimlariga beriladi — dorixona, koordinator, o‘quvchi va Omborxona emas */
+const HUJJAT_NON_OFFICE_ROLES = new Set([
+  "farmasevt",
+  "mudir",
+  "stajyor",
+  "oquvchi",
+  "koordinator",
+  "coordinator",
+  "ombor",
+  "ombor_rahbar",
+]);
+
+export function isHujjatGrantableRole(role?: string | null): boolean {
+  return !HUJJAT_NON_OFFICE_ROLES.has(String(role || "").trim().toLowerCase());
+}
+
 export async function loadUserBrief(userId: number) {
   const [u] = await db
     .select({

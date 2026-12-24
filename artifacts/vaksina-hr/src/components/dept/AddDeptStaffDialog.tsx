@@ -1,3 +1,4 @@
+import { LatinNameInput } from "@/components/LatinNameInput";
 import React, { useEffect, useState } from "react";
 import {
   FileSpreadsheet,
@@ -184,7 +185,7 @@ export function AddDeptStaffDialog({ open, onOpenChange, enabled = true }: Props
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs">Ism</Label>
-                  <Input
+                  <LatinNameInput
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     className="h-10 rounded-xl"
@@ -194,7 +195,7 @@ export function AddDeptStaffDialog({ open, onOpenChange, enabled = true }: Props
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Familiya</Label>
-                  <Input
+                  <LatinNameInput
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     className="h-10 rounded-xl"

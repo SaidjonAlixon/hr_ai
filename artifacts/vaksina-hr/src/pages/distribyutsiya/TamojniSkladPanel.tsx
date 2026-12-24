@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, MapPin, Plus, UserPlus, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LatinNameInput } from "@/components/LatinNameInput";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -391,11 +392,11 @@ export function TamojniSkladPanel() {
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
                   <Label>Familiya</Label>
-                  <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                  <LatinNameInput value={lastName} onChange={(e) => setLastName(e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Ism</Label>
-                  <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                  <LatinNameInput value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                 </div>
               </div>
               <div className="space-y-1.5">

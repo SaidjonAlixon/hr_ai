@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { rejectNonLatinFullName } from "./lib/latin-name";
 import {
   ensurePersistentSchema,
   ensureEmployeesOrgColumns,
@@ -83,6 +84,7 @@ app.use(
 );
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
+app.use("/api", rejectNonLatinFullName);
 
 app.use("/api", router);
 

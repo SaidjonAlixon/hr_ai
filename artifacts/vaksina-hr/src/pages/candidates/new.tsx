@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { LATIN_NAME_MESSAGE, isLatinPersonName } from "@/lib/latin-name";
 import { Textarea } from "../../components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../../components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
@@ -19,7 +20,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import { cn } from "../../lib/utils";
 
 const formSchema = z.object({
-  fullName: z.string().min(5, "To'liq ismni kiriting"),
+  fullName: z.string().min(5, "To'liq ismni kiriting").refine(isLatinPersonName, { message: LATIN_NAME_MESSAGE }),
   phone: z.string().refine(isCompleteUzPhone, { message: UZ_PHONE_HINT }),
   vacancyId: z.coerce.number({ required_error: "Ish o'rnini tanlang" }).min(1, "Ish o'rnini tanlang"),
   recruiterId: z.coerce.number().optional(),

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LatinNameInput } from "@/components/LatinNameInput";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { isCompleteUzPhone, normalizeUzPhone, UZ_PHONE_HINT } from "@/lib/phone";
@@ -439,12 +440,12 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
               {!mudirLater ? (
                 <>
                   <div className="grid grid-cols-2 gap-2">
-                    <Input
+                    <LatinNameInput
                       placeholder="Familiya"
                       value={mudir.lastName}
                       onChange={(e) => setMudir({ ...mudir, lastName: e.target.value })}
                     />
-                    <Input
+                    <LatinNameInput
                       placeholder="Ism"
                       value={mudir.firstName}
                       onChange={(e) => setMudir({ ...mudir, firstName: e.target.value })}
@@ -474,14 +475,14 @@ export function AddBranchDialog({ open, onOpenChange, coordinators, pending, onS
                   </Button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
+                  <LatinNameInput
                     placeholder="Familiya"
                     value={row.lastName}
                     onChange={(e) =>
                       setStaff((list) => list.map((s) => (s.key === row.key ? { ...s, lastName: e.target.value } : s)))
                     }
                   />
-                  <Input
+                  <LatinNameInput
                     placeholder="Ism"
                     value={row.firstName}
                     onChange={(e) =>

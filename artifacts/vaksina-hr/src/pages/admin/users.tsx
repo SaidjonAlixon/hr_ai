@@ -13,6 +13,8 @@ import { Plus, Search, Copy, Check, ChevronDown, Eye, EyeOff, Trash2, UserPlus, 
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { LatinNameInput } from '../../components/LatinNameInput';
+import { LATIN_NAME_MESSAGE, isLatinPersonName } from '../../lib/latin-name';
 import { Label } from '../../components/ui/label';
 import { Badge } from '../../components/ui/badge';
 import { Checkbox } from '../../components/ui/checkbox';
@@ -670,6 +672,10 @@ export default function AdminUsersPage() {
       toast({ title: 'Ruxsat yo‘q', description: 'Faqat admin yaratishi mumkin', variant: 'destructive' });
       return;
     }
+    if (!isLatinPersonName(fullName)) {
+      toast({ title: 'Xatolik', description: LATIN_NAME_MESSAGE, variant: 'destructive' });
+      return;
+    }
     if (!fullName.trim() || fullName.trim().split(/\s+/).length < 2) {
       toast({ title: 'Xatolik', description: 'Ism va familiyani to‘liq yozing', variant: 'destructive' });
       return;
@@ -765,6 +771,10 @@ export default function AdminUsersPage() {
   const onUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin || !editing) return;
+    if (!isLatinPersonName(fullName)) {
+      toast({ title: 'Xatolik', description: LATIN_NAME_MESSAGE, variant: 'destructive' });
+      return;
+    }
     if (!fullName.trim() || fullName.trim().split(/\s+/).length < 2) {
       toast({ title: 'Xatolik', description: 'Ism va familiyani to‘liq yozing', variant: 'destructive' });
       return;
@@ -1304,7 +1314,7 @@ export default function AdminUsersPage() {
             <div className="space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
               <div className="space-y-2">
                 <Label htmlFor="create-fullName">Ism familiya *</Label>
-                <Input
+                <LatinNameInput
                   id="create-fullName"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -1490,7 +1500,7 @@ export default function AdminUsersPage() {
             <div className="space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
               <div className="space-y-2">
                 <Label htmlFor="edit-fullName">Ism familiya *</Label>
-                <Input
+                <LatinNameInput
                   id="edit-fullName"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}

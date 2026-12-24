@@ -62,6 +62,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { sortByName } from "@/lib/latin-name";
+import { PickerDoneButton, ResponsivePickerContent } from "./ResponsivePickerContent";
 import {
   Command,
   CommandEmpty,
@@ -1192,6 +1195,7 @@ export function TaskFormDialog({
   preferDraftsOpen = false,
 }: Props) {
   const { t } = useI18n();
+  const isMobile = useIsMobile();
   const { toast } = useToast();
   const sendTaskMessage = useSendTaskMessage();
   const isWork = mode === "work";
@@ -1562,8 +1566,11 @@ export function TaskFormDialog({
     if (assigneeKey) blocked.add(assigneeKey);
     for (const k of multiAssigneeKeys) blocked.add(k);
     if (currentUserId != null) blocked.add(`user:${currentUserId}`);
-    return assigneeOptions.filter(
-      (o) => o.kind === "user" && !blocked.has(o.key) && !blocked.has(`user:${o.id}`),
+    return sortByName(
+      assigneeOptions.filter(
+        (o) => o.kind === "user" && !blocked.has(o.key) && !blocked.has(`user:${o.id}`),
+      ),
+      (o) => o.name,
     );
   }, [assigneeOptions, assigneeKey, multiAssigneeKeys, currentUserId]);
   const selectedMultiAssignees = useMemo(
@@ -1695,14 +1702,17 @@ export function TaskFormDialog({
   const filteredAssigneeOptions = useMemo(() => {
     const showOfis = filterOfis;
     const showDorixona = filterDorixona;
-    if (showOfis && showDorixona) return assigneeOptions;
     if (!showOfis && !showDorixona) return [];
-    return assigneeOptions.filter((o) => {
-      const wp = o.workplace || "ofis";
-      if (showOfis && wp === "ofis") return true;
-      if (showDorixona && wp === "dorixona") return true;
-      return false;
-    });
+    const list =
+      showOfis && showDorixona
+        ? assigneeOptions
+        : assigneeOptions.filter((o) => {
+            const wp = o.workplace || "ofis";
+            if (showOfis && wp === "ofis") return true;
+            if (showDorixona && wp === "dorixona") return true;
+            return false;
+          });
+    return sortByName(list, (o) => o.name);
   }, [assigneeOptions, filterOfis, filterDorixona]);
 
   const addAssigneeOptions = useMemo(
@@ -3448,7 +3458,13 @@ export function TaskFormDialog({
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="z-[100] w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                  <ResponsivePickerContent
+                    isMobile={isMobile}
+                    open={assigneeOpen && !singleModeLocked}
+                    onOpenChange={setAssigneeOpen}
+                    title={t("tasks.pickEmployee")}
+                    subtitle={`${filteredAssigneeOptions.length} ta xodim`}
+                  >
                     <Command
                       filter={(value, searchQ) => {
                         if (!searchQ.trim()) return 1;
@@ -3484,7 +3500,7 @@ export function TaskFormDialog({
                         </CommandGroup>
                       </CommandList>
                     </Command>
-                  </PopoverContent>
+                  </ResponsivePickerContent>
                 </Popover>
                 {Array.isArray(editing?.meta?.assigneeHistory) &&
                 editing!.meta!.assigneeHistory!.length > 0 ? (
@@ -3572,9 +3588,19 @@ export function TaskFormDialog({
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent
-                      className="z-[100] w-[var(--radix-popover-trigger-width)] p-0"
-                      align="start"
+                    <ResponsivePickerContent
+                      isMobile={isMobile}
+                      open={addAssigneeOpen}
+                      onOpenChange={setAddAssigneeOpen}
+                      title={t("tasks.form.section.addAssignees")}
+                      subtitle={`${addAssigneeKeys.length} ${t("tasks.form.selectedCount")}`}
+                      footer={
+                        <PickerDoneButton
+                          count={addAssigneeKeys.length}
+                          label="Tayyor"
+                          onDone={() => setAddAssigneeOpen(false)}
+                        />
+                      }
                     >
                       <Command
                         filter={(value, searchQ) => {
@@ -3623,7 +3649,7 @@ export function TaskFormDialog({
                           </CommandGroup>
                         </CommandList>
                       </Command>
-                    </PopoverContent>
+                    </ResponsivePickerContent>
                   </Popover>
                   {selectedAddAssignees.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -3715,9 +3741,19 @@ export function TaskFormDialog({
                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent
-                      className="z-[100] w-[var(--radix-popover-trigger-width)] p-0"
-                      align="start"
+                    <ResponsivePickerContent
+                      isMobile={isMobile}
+                      open={multiAssigneeOpen && !multiModeLocked}
+                      onOpenChange={setMultiAssigneeOpen}
+                      title={t("tasks.form.pickAssignees")}
+                      subtitle={`${multiAssigneeKeys.length} ${t("tasks.form.selectedCount")} · ${filteredAssigneeOptions.length} ta xodim`}
+                      footer={
+                        <PickerDoneButton
+                          count={multiAssigneeKeys.length}
+                          label="Tayyor"
+                          onDone={() => setMultiAssigneeOpen(false)}
+                        />
+                      }
                     >
                       <Command
                         filter={(value, searchQ) => {
@@ -3768,7 +3804,7 @@ export function TaskFormDialog({
                           </CommandGroup>
                         </CommandList>
                       </Command>
-                    </PopoverContent>
+                    </ResponsivePickerContent>
                   </Popover>
                   {selectedMultiAssignees.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -4548,9 +4584,12 @@ export function TaskFormDialog({
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent
-                    className="z-[100] w-[var(--radix-popover-trigger-width)] p-0"
-                    align="start"
+                  <ResponsivePickerContent
+                    isMobile={isMobile}
+                    open={supervisorOpen}
+                    onOpenChange={setSupervisorOpen}
+                    title={t("tasks.form.supervisor")}
+                    subtitle={t("tasks.form.supervisorHint")}
                   >
                     <Command
                       filter={(value, searchQ) => {
@@ -4601,7 +4640,7 @@ export function TaskFormDialog({
                         </CommandGroup>
                       </CommandList>
                     </Command>
-                  </PopoverContent>
+                  </ResponsivePickerContent>
                 </Popover>
                 {supervisorKey ? (
                   <button

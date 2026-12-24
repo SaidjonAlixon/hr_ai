@@ -1,6 +1,22 @@
-import sharp from "sharp";
+import type sharpType from "sharp";
 import { PDFDocument, PDFName, PDFNumber, PDFRawStream, type PDFDict } from "pdf-lib";
 import { logger } from "./logger";
+
+type Sharp = typeof sharpType;
+let sharpLoad: Promise<Sharp | null> | null = null;
+
+/** VPS protsessori sharp binarini qo‘llamasligi mumkin — import xatosi API ni yiqitmasin */
+function loadSharp(): Promise<Sharp | null> {
+  if (!sharpLoad) {
+    sharpLoad = import("sharp")
+      .then((m) => (m.default ?? m) as unknown as Sharp)
+      .catch((err) => {
+        logger.warn({ err: (err as Error)?.message }, "sharp unavailable — image compression disabled");
+        return null;
+      });
+  }
+  return sharpLoad;
+}
 
 /** Matn o‘qiladigan bo‘lib qolishi uchun: A4 skan ~300 dpi ≈ 2480×3508 */
 const IMAGE_MAX_SIDE = 2800;
@@ -27,6 +43,8 @@ function pick(original: Buffer, candidate: Buffer | null): CompressResult {
 }
 
 async function compressImage(buffer: Buffer, ext: string): Promise<Buffer | null> {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
   const img = sharp(buffer, { failOn: "none" }).rotate().resize({
     width: IMAGE_MAX_SIDE,
     height: IMAGE_MAX_SIDE,
@@ -58,6 +76,8 @@ function filterNames(dict: PDFDict): string[] {
 
 /** Faqat xavfsiz holatlar: bitta DCTDecode, RGB/Gray, 8 bit, Decode massivsiz */
 async function recompressPdfImages(doc: PDFDocument): Promise<number> {
+  const sharp = await loadSharp();
+  if (!sharp) return 0;
   let replaced = 0;
   for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFRawStream)) continue;

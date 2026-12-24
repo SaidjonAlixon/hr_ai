@@ -87,7 +87,7 @@ export const ROLE_LABEL_UZ: Record<string, string> = {
   distrib_hr: "Distribyutsiya HR",
   distrib_rahbar: "Distribyutsiya rahbari",
   tamojni: "Tamojni sklad xodimi",
-  tamojni_rahbar: "Tamojni sklad bo‘lim boshlig‘i",
+  tamojni_rahbar: "Skladlar bosh rahbari",
   moliya_rahbar: "Moliya bo‘lim boshlig‘i",
   moliya_xodim: "Moliya xodimi",
   taminot_rahbar: "Ta’minot bo‘lim boshlig‘i",

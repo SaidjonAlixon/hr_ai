@@ -1,7 +1,7 @@
-/** Xodimlar bo‘limidagi Ofis / Dorixona ajratish. Boshqa sahifalar shu qoidani ishlatadi. */
+/** Xodimlar bo‘limidagi Ofis / Dorixona ajratish. Koordinator — Ofis (dorixonasi bo‘lmasa ham). */
 
-const PHARMACY_USER_ROLES = new Set(["mudir", "farmasevt", "stajyor", "koordinator"]);
-const PHARMACY_ORG_ROLES = new Set(["manager", "pharmacist", "intern", "supervisor", "coordinator"]);
+const PHARMACY_USER_ROLES = new Set(["mudir", "farmasevt", "stajyor"]);
+const PHARMACY_ORG_ROLES = new Set(["manager", "pharmacist", "intern", "supervisor"]);
 
 function norm(s: unknown): string {
   return String(s ?? "").trim().toLowerCase();

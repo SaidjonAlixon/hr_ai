@@ -123,7 +123,7 @@ const ROLE_LABEL_UZ: Record<string, string> = {
   distrib_hr: "Distribyutsiya HR",
   distrib_rahbar: "Distribyutsiya rahbari",
   tamojni: "Tamojni sklad xodimi",
-  tamojni_rahbar: "Tamojni sklad bo‘lim boshlig‘i",
+  tamojni_rahbar: "Skladlar bosh rahbari",
   kassir: "Kassir",
   yurist: "Yurist",
   komunalniy: "Kommunal",

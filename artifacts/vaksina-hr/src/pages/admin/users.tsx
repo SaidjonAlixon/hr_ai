@@ -99,7 +99,7 @@ const ROLES = [
   { value: 'distrib_hr', label: 'Distribyutsiya HR' },
   { value: 'distrib', label: 'Distribyutsiya xodimi' },
   { value: 'broker', label: 'Broker' },
-  { value: 'tamojni_rahbar', label: 'Tamojni sklad bo‘lim boshlig‘i' },
+  { value: 'tamojni_rahbar', label: 'Skladlar bosh rahbari' },
   { value: 'tamojni', label: 'Tamojni sklad xodimi' },
   { value: 'kassir', label: 'Kassir' },
   { value: 'yurist', label: 'Yurist' },

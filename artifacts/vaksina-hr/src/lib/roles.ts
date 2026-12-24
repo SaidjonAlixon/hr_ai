@@ -553,6 +553,18 @@ export function canManageDistribyutsiya(role?: string | null): boolean {
   );
 }
 
+/** Tug‘ilgan kunlar sahifasi — admin, direktor, asoschi va HR */
+export function canManageBirthdays(role?: string | null): boolean {
+  const r = normalizeUserRole(role);
+  return r === "admin" || isDirectorRole(r) || isHrRole(r);
+}
+
+/** Skladlar (Tamojni sklad + Omborxona) — bosh rahbar, Distribyutsiya HR, HR, admin/direktor */
+export function canViewSkladlar(role?: string | null): boolean {
+  const r = normalizeUserRole(role);
+  return r === "tamojni_rahbar" || r === "distrib_hr" || r === "admin" || isDirectorRole(r) || isHrRole(r);
+}
+
 export function canManageTamojni(role?: string | null): boolean {
   return canManageDistribyutsiya(role);
 }
@@ -840,7 +852,7 @@ export const USER_ROLE_LABELS: Record<string, string> = {
   distrib_hr: "Distribyutsiya HR",
   distrib_rahbar: "Distribyutsiya rahbari",
   tamojni: "Tamojni sklad xodimi",
-  tamojni_rahbar: "Tamojni sklad bo‘lim boshlig‘i",
+  tamojni_rahbar: "Skladlar bosh rahbari",
   kassir: "Kassir",
   yurist: "Yurist",
   komunalniy: "Kommunal",

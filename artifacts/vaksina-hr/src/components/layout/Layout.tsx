@@ -46,6 +46,8 @@ import {
   Phone,
   ConciergeBell,
   Truck,
+  Warehouse,
+  Cake,
   Fuel,
   GripVertical,
   Eye,
@@ -98,8 +100,9 @@ import { LanguageSwitcher } from '@/components/language-switcher';
 import { useCall } from '@/lib/calls/engine';
 import { useI18n, navLabelForPath } from '@/i18n/I18nProvider';
 import { updateMyProfile } from '@/lib/face-id';
+import { MyBirthDateField } from '@/components/MyBirthDateField';
 import { VerifiedBadge, VerifiedName } from "@/components/VerifiedBadge";
-import { isHrManager, isHrRole, isHrOversight, isHrDirektor, isBlockedForHrDirektor, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewEmployeesFull, canViewDavomat, canViewUlanganlar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewOmborxona, canViewLogistika, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canManageStudents, canSeeAbet, canUseDocumentScanner, isBoshAdmin, hasDefaultHujjatlarAccess, canLearnOnlineTaqdimot, canManageOnlineTaqdimot } from "@/lib/roles";
+import { isHrManager, isHrRole, isHrOversight, isHrDirektor, isBlockedForHrDirektor, hasHrOversightNav, normalizeUserRole, isStajyor, canSeeHrRecruitment, isHrRecruitmentPath, canViewReviziya, canViewEmployees, canViewEmployeesFull, canViewDavomat, canViewUlanganlar, canManageSettings, canManageUsers, canViewDistribyutsiya, canViewSkladlar, canManageBirthdays, canViewOmborxona, canViewLogistika, canViewKochmaAdmin, canViewHolat, canViewChecklistStatus, isDeptHeadRole, isLimitedOfficeStaffRole, isReviziyaRole, userRoleLabel, isDirectorRole, hasFullPlatformAccess, usesDavomatDashboardHome, isSbRole, canManageSmenaFilial, canManageStudents, canSeeAbet, canUseDocumentScanner, isBoshAdmin, hasDefaultHujjatlarAccess, canLearnOnlineTaqdimot, canManageOnlineTaqdimot } from "@/lib/roles";
 import { useHujjatAccess } from "@/lib/hujjatlar-api";
 import { AI_CHAT_ENABLED } from "@/lib/chat-flag";
 import { useTelegramMiniAppChrome } from '@/pages/tg-entry';
@@ -252,7 +255,7 @@ const NAV_SECTIONS: {
     id: 'distribution',
     label: 'Distribyutsiya',
     icon: Truck,
-    paths: ['/distribyutsiya'],
+    paths: ['/distribyutsiya', '/skladlar'],
   },
   {
     id: 'warehouse',
@@ -275,6 +278,7 @@ const NAV_SECTIONS: {
       '/admin/preboarding',
       '/admin/darsliklar',
       '/admin/online-taqdimot',
+      '/admin/tugilgan-kunlar',
       '/admin/atestatsiya',
       '/admin/atestatsiya/baza',
       '/admin/faces',
@@ -1318,9 +1322,15 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       if (canViewDistribyutsiya(role) && !next.some((i) => i.path === '/distribyutsiya')) {
         next = [...next, distribNav];
       }
+      if (canViewSkladlar(role) && !next.some((i) => i.path === '/skladlar')) {
+        next = [...next, { name: 'Skladlar', path: '/skladlar', icon: Warehouse }];
+      }
       if (canViewOmborxona(role) && !next.some((i) => i.path === '/omborxona-ish')) {
         next = [...next, omborIshNav];
       }
+    }
+    if (canManageBirthdays(role) && !next.some((i) => i.path === '/admin/tugilgan-kunlar')) {
+      next = [...next, { name: 'Tug‘ilgan kunlar', path: '/admin/tugilgan-kunlar', icon: Cake }];
     }
     if (isDeptHeadRole(role) && !next.some((i) => i.path === '/davomat-qr') && !next.some((i) => i.path === '/admin/davomat-qr')) {
       const faceIdx = next.findIndex((i) => i.path === '/davomat-face');
@@ -2062,6 +2072,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     distrib_hr: [
       { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
       { name: 'Distribyutsiya', path: '/distribyutsiya', icon: Truck },
+      { name: 'Skladlar', path: '/skladlar', icon: Warehouse },
       { name: 'Topshiriqlar', path: '/vazifalar', icon: ListTodo },
       { name: 'Eslatmalarim', path: '/eslatmalar', icon: AlarmClock },
       { name: 'Xodimlar', path: '/employees', icon: Users },
@@ -2078,6 +2089,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
     ],
     tamojni_rahbar: [
       { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+      { name: 'Skladlar', path: '/skladlar', icon: Warehouse },
       { name: 'Tamojni sklad', path: '/distribyutsiya', icon: Truck },
       { name: 'Topshiriqlar', path: '/vazifalar', icon: ListTodo },
       { name: 'Eslatmalarim', path: '/eslatmalar', icon: AlarmClock },
@@ -2769,6 +2781,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
                 <p className="truncate text-xs text-muted-foreground">{user.login}</p>
               </div>
             </div>
+            <MyBirthDateField enabled={profileOpen} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-first">{t('common.firstName')}</Label>

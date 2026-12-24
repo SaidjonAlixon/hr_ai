@@ -142,10 +142,17 @@ export function userStatusFromEmployment(status: string): string {
   return "vacant";
 }
 
-const PHARMACY_USER_ROLE_SET = new Set(["mudir", "farmasevt", "stajyor", "koordinator"]);
-const PHARMACY_ORG_ROLE_SET = new Set(["manager", "pharmacist", "intern", "supervisor", "coordinator"]);
+const PHARMACY_USER_ROLE_SET = new Set(["mudir", "farmasevt", "stajyor"]);
+const PHARMACY_ORG_ROLE_SET = new Set(["manager", "pharmacist", "intern", "supervisor"]);
 
-/** Xodimlar bo‘limidagi Ofis / Dorixona ajratish. Boshqa sahifalar shu qoidani ishlatadi. */
+export function isCoordinatorRow(e: { userRole?: string | null; orgRole?: string | null }): boolean {
+  return (
+    String(e.userRole || "").trim().toLowerCase() === "koordinator" ||
+    String(e.orgRole || "").trim().toLowerCase() === "coordinator"
+  );
+}
+
+/** Xodimlar bo‘limidagi Ofis / Dorixona ajratish. Koordinator — Ofis (dorixonasi bo‘lmasa ham). */
 export function isPharmacyStaffRow(e: {
   userRole?: string | null;
   orgRole?: string | null;

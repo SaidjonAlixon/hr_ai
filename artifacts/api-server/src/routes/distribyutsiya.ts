@@ -1298,7 +1298,7 @@ router.post("/distribyutsiya/tamojni/staff", requireAuth, async (req: AuthReques
   }
   const position =
     positionInput ||
-    (staffRole === TAMOJNI_HEAD_ROLE ? "Tamojni sklad bo‘lim boshlig‘i" : "Tamojni sklad xodimi");
+    (staffRole === TAMOJNI_HEAD_ROLE ? "Skladlar bosh rahbari" : "Tamojni sklad xodimi");
 
   try {
     const departmentId = await ensureTamojniSkladDepartmentId();

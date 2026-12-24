@@ -6,7 +6,7 @@
  * Qoida bo‘lmagan sana uchun eski tartib ishlaydi (oylik: yakshanba dam, davomat: ofis shanba–yakshanba).
  */
 import { pool } from "@workspace/db";
-import { isPharmacyStaffRow } from "./staff-directory";
+import { isCoordinatorRow, isPharmacyStaffRow } from "./staff-directory";
 
 export type RestRule = {
   id: number;
@@ -195,7 +195,10 @@ export function payrollCalendarScope(input: {
   if (role === "sb" || /xavfsiz/.test(role) || /xavfsiz/.test(pos)) {
     return "xavfsizlik";
   }
-  if (isPharmacyStaffRow({ userRole: role, orgRole: org, position: pos })) {
+  if (
+    isPharmacyStaffRow({ userRole: role, orgRole: org, position: pos }) ||
+    isCoordinatorRow({ userRole: role, orgRole: org })
+  ) {
     return `dorixona:${payrollShiftKey(input.shiftType, input.shiftLabel)}`;
   }
   return "ofis";

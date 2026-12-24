@@ -1,11 +1,12 @@
 /**
  * Javob olish: 1-koordinator / bo‘lim boshlig‘i 8 soat ichida javob bermasa → HR.
- * Distrib/tamojni → Distribyutsiya HR.
+ * Distrib, Tamojni sklad va Omborxona → Distribyutsiya HR.
  */
 import { and, eq, inArray, lt } from "drizzle-orm";
 import { db, employeesTable, javobOlishRequestsTable, usersTable } from "@workspace/db";
 import { notifyByRoles } from "../lib/notify";
 import { logger } from "../lib/logger";
+import { isDistribFamilyRole } from "../lib/skladlar";
 
 const EIGHT_HOURS_MS = 8 * 60 * 60 * 1000;
 const CYCLE_MS = 5 * 60 * 1000;
@@ -19,16 +20,6 @@ function fmtDt(d: Date) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function isDistribFamilyRole(role: string) {
-  return (
-    role === "distrib" ||
-    role === "distrib_rahbar" ||
-    role === "distrib_hr" ||
-    role === "tamojni" ||
-    role === "tamojni_rahbar"
-  );
 }
 
 export async function runJavobOlishEscalateCycle(): Promise<number> {

@@ -58,6 +58,8 @@ export const employeesTable = pgTable("employees", {
   assignedBranchId: integer("assigned_branch_id"),
   /** Distribyutsiya / Tamojni xodimi davomat joyi: office | tamojni (null — rol bo‘yicha) */
   davomatSite: text("davomat_site"),
+  /** Tug‘ilgan kun YYYY-MM-DD — Telegram tabrik va rahbarga eslatma */
+  birthDate: text("birth_date"),
   /** Mudir belgilagan maxsus holat matni */
   shiftLabel: text("shift_label"),
   /** true — shu filial xodimlari QR ishlata olmaydi, faqat Face ID */

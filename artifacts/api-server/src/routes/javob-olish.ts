@@ -25,6 +25,7 @@ import { hoursWithOverride, resolveScheduleOverride } from "../lib/employee-sche
 import { getEffectiveShiftDefs } from "../lib/shift-schedule";
 import { displayBranchName } from "../lib/geo-location";
 import { excuseAttendanceFromApprovedJavob } from "../lib/javob-exemptions";
+import { distribFamilyHeadRole, isDistribFamilyRole } from "../lib/skladlar";
 
 const router: IRouter = Router();
 
@@ -39,17 +40,6 @@ function usesCoordinatorChain(role: string) {
     role === "stajyor" ||
     role === "stajor" ||
     role === "koordinator"
-  );
-}
-
-/** Distribyutsiya + Tamojni — javob olish: boshliq → Distribyutsiya HR */
-function isDistribFamilyRole(role: string) {
-  return (
-    role === "distrib" ||
-    role === "distrib_rahbar" ||
-    role === "distrib_hr" ||
-    role === "tamojni" ||
-    role === "tamojni_rahbar"
   );
 }
 
@@ -203,11 +193,9 @@ async function resolveShiftForDate(
 /** Shu bo‘limning boshlig‘i. Lavozim yo‘q yoki o‘zi boshliq bo‘lsa — null, HR ga o‘tadi.
  * Avvalo *_rahbar / sb_boshliq — *_hr birinchi bosqichda emas (Distrib: rahbar → Distrib HR). */
 async function findOfficeDeptHeadUserId(role: string, userId: number): Promise<number | null> {
-  // Distrib/Tamojni — aniq boshliq rollari
+  // Distrib — distrib_rahbar; Tamojni sklad va Omborxona — Skladlar rahbari
   if (isDistribFamilyRole(role)) {
-    const preferred =
-      role === "tamojni" || role === "tamojni_rahbar" ? ["tamojni_rahbar"] : ["distrib_rahbar"];
-    for (const headRole of preferred) {
+    for (const headRole of [distribFamilyHeadRole(role)]) {
       const [head] = await db
         .select({ id: usersTable.id })
         .from(usersTable)

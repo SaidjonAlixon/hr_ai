@@ -15,6 +15,7 @@ import { DeviceSecurityListener } from './components/DeviceSecurityListener';
 import { PharmacyFaceGate } from './components/PharmacyFaceGate';
 import { DisciplineLockOverlay } from './components/DisciplineLockOverlay';
 import { ExplanationLetterPrompt } from './components/explanation-letter/ExplanationLetterPrompt';
+import { BirthdayPrompt } from './components/birthday/BirthdayPrompt';
 import { CallLayer } from './components/calls/CallLayer';
 import { AI_CHAT_ENABLED } from './lib/chat-flag';
 
@@ -103,6 +104,8 @@ const PublicFilialMapPage = lazyPage([], () => import('./pages/filiallar/index')
 const DavomatKochmaPage = lazyPage('/davomat-kochma', () => import('./pages/davomat/kochma'));
 const LogistikaPage = lazyPage('/logistika', () => import('./pages/logistika/index'));
 const DistribyutsiyaPage = lazyPage('/distribyutsiya', () => import('./pages/distribyutsiya/index'));
+const SkladlarPage = lazyPage('/skladlar', () => import('./pages/skladlar/index'));
+const AdminTugilganKunlarPage = lazyPage('/admin/tugilgan-kunlar', () => import('./pages/admin/tugilgan-kunlar'));
 const OmborxonaIshPage = lazyPage('/omborxona-ish', () => import('./pages/omborxona-ish/index'));
 const EmployeesPage = lazyPage('/employees', () => import('./pages/employees/index'));
 const EmployeesOtherPage = lazyPage('/employees/other', () => import('./pages/employees/other'));
@@ -383,6 +386,8 @@ function Router() {
       <ProtectedRoute path="/logistika/:section" component={LogistikaPage} />
       <ProtectedRoute path="/logistika" component={LogistikaIndexRedirect} />
       <ProtectedRoute path="/distribyutsiya" component={DistribyutsiyaPage} />
+      <ProtectedRoute path="/skladlar" component={SkladlarPage} />
+      <ProtectedRoute path="/admin/tugilgan-kunlar" component={AdminTugilganKunlarPage} />
       <ProtectedRoute path="/omborxona-ish" component={OmborxonaIshPage} />
       <ProtectedRoute path="/tashkiliy-tuzilma" component={TashkiliyTuzilmaPage} />
       <ProtectedRoute path="/internships" component={InternshipsPage} />
@@ -446,6 +451,7 @@ function App() {
                 <Router />
                 <StaffOnly>
                   <ExplanationLetterPrompt />
+                  <BirthdayPrompt />
                   <CallLayer />
                 </StaffOnly>
               </WouterRouter>

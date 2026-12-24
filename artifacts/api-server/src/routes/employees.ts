@@ -32,6 +32,8 @@ import {
   isTamojniRole,
   TAMOJNI_SKLAD_DEPARTMENT_NAME,
 } from "../lib/tamojni-sklad";
+import { ensureDepartmentByName } from "../lib/role-departments";
+import { isSkladlarHead, OMBORXONA_DEPARTMENT_NAME, SKLAD_ROLES } from "../lib/skladlar";
 import { displayBranchName } from "../lib/geo-location";
 import { scriptIncludes } from "../lib/script-search";
 
@@ -261,11 +263,18 @@ async function scopeDeptHeadStaff(
     allowedRoles.add("tamojni_rahbar");
   }
 
+  let omborxonaDeptId: number | null = null;
+  if (isSkladlarHead(role)) {
+    omborxonaDeptId = await ensureDepartmentByName(OMBORXONA_DEPARTMENT_NAME).catch(() => null);
+    for (const r of SKLAD_ROLES) allowedRoles.add(r);
+  }
+
   const tamojniNameNorm = TAMOJNI_SKLAD_DEPARTMENT_NAME.toLocaleLowerCase("uz");
 
   return enriched.filter((e) => {
     if (actorDeptId && e.departmentId === actorDeptId) return true;
     if (tamojniDeptId != null && e.departmentId === tamojniDeptId) return true;
+    if (omborxonaDeptId != null && e.departmentId === omborxonaDeptId) return true;
     const eName = (e.departmentName || "")
       .trim()
       .toLocaleLowerCase("uz")

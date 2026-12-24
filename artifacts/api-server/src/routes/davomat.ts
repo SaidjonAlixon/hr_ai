@@ -60,6 +60,8 @@ import {
   zoneStateOf,
 } from "../lib/davomat-access-audit";
 import { getActorDepartmentId, resolveDeptHeadContext, isDeptHeadRole } from "../lib/dept-staff";
+import { ensureDepartmentByName } from "../lib/role-departments";
+import { isSkladlarHead, OMBORXONA_DEPARTMENT_NAME, SKLAD_ROLES } from "../lib/skladlar";
 import {
   ensureTamojniSkladDepartmentId,
   getTamojniSite,
@@ -1262,10 +1264,16 @@ async function scopeDeptHeadDavomatEmployees<
       tamojniDeptId = null;
     }
   }
+  let omborxonaDeptId: number | null = null;
+  if (isSkladlarHead(role)) {
+    omborxonaDeptId = await ensureDepartmentByName(OMBORXONA_DEPARTMENT_NAME).catch(() => null);
+    for (const r of SKLAD_ROLES) allowedRoles.add(r);
+  }
 
   return employees.filter((e) => {
     if (actorDeptId && e.departmentId === actorDeptId) return true;
     if (tamojniDeptId && e.departmentId === tamojniDeptId) return true;
+    if (omborxonaDeptId && e.departmentId === omborxonaDeptId) return true;
     const eName = (e.departmentName || "")
       .trim()
       .toLocaleLowerCase("uz")

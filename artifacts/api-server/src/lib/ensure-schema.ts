@@ -2639,6 +2639,10 @@ CREATE TABLE IF NOT EXISTS document_files (
 CREATE INDEX IF NOT EXISTS document_files_folder_idx ON document_files (folder_id);
 CREATE INDEX IF NOT EXISTS document_files_sha_idx ON document_files (sha256);
 CREATE INDEX IF NOT EXISTS document_files_uploaded_at_idx ON document_files (uploaded_at);
+ALTER TABLE document_files ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+ALTER TABLE document_files ADD COLUMN IF NOT EXISTS archived_by_id INTEGER;
+ALTER TABLE document_files ADD COLUMN IF NOT EXISTS archived_by_name TEXT;
+ALTER TABLE document_files ADD COLUMN IF NOT EXISTS replaced_by_file_id INTEGER;
 CREATE TABLE IF NOT EXISTS document_permissions (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL,

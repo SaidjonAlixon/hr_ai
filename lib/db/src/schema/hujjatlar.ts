@@ -66,6 +66,11 @@ export const documentFilesTable = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     deletedById: integer("deleted_by_id"),
     deletedByName: text("deleted_by_name"),
+    /** Yangi versiya yuklanganda eski fayl arxivga tushadi */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedById: integer("archived_by_id"),
+    archivedByName: text("archived_by_name"),
+    replacedByFileId: integer("replaced_by_file_id"),
   },
   (t) => [
     index("document_files_folder_idx").on(t.folderId),

@@ -35,6 +35,8 @@ const ACTION_LABEL: Record<string, string> = {
   folder_create: "Papka yaratdi",
   folder_update: "Papkani o‘zgartirdi",
   folder_delete: "Papkani o‘chirdi",
+  archive: "Arxivladi",
+  unarchive: "Arxivdan qaytardi",
 };
 
 const ACTION_FILTERS = [
@@ -43,6 +45,7 @@ const ACTION_FILTERS = [
   { id: "download", label: "Yuklab olish" },
   { id: "upload", label: "Yuklash" },
   { id: "delete", label: "O‘chirish" },
+  { id: "archive", label: "Arxiv" },
   { id: "open_folder", label: "Papka" },
   { id: "grant", label: "Ruxsat" },
 ] as const;

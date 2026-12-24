@@ -19,6 +19,8 @@ const ACTION_LABEL: Record<string, string> = {
   download: "Yuklab oldi",
   upload: "Yukladi",
   delete: "O‘chirdi",
+  archive: "Arxivladi",
+  unarchive: "Arxivdan qaytardi",
   open_folder: "Papkani ochdi",
   grant: "Ruxsat berdi",
   section_create: "Bo‘lim yaratdi",

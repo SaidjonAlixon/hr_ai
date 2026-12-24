@@ -14,12 +14,16 @@ import {
   Search,
   Info,
   Users,
+  Archive,
+  ArchiveRestore,
+  ArrowRight,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useHujjatFolder,
   useUploadHujjatFile,
   useDeleteHujjatFile,
+  useUnarchiveHujjatFile,
   useHujjatFileActivity,
   downloadHujjatFile,
   hujjatFileViewUrl,
@@ -219,7 +223,11 @@ function FileActivityPanel({
                                 ? "yuklab oldi"
                                 : r.action === "upload"
                                   ? "yukladi"
-                                  : r.action}
+                                  : r.action === "archive"
+                                    ? "arxivladi"
+                                    : r.action === "unarchive"
+                                      ? "arxivdan qaytardi"
+                                      : r.action}
                           </span>
                         </div>
                         <span className="shrink-0 text-muted-foreground">
@@ -246,6 +254,7 @@ export default function HujjatlarFolderPage() {
   const folderQ = useHujjatFolder(folderId, !!user && Number.isFinite(folderId));
   const uploadM = useUploadHujjatFile(folderId);
   const deleteM = useDeleteHujjatFile();
+  const unarchiveM = useUnarchiveHujjatFile();
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [infoFile, setInfoFile] = useState<HujjatFile | null>(null);
@@ -254,6 +263,8 @@ export default function HujjatlarFolderPage() {
   const deferredSearch = useDeferredValue(search);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [displayName, setDisplayName] = useState("");
+  const [tab, setTab] = useState<"active" | "archive">("active");
+  const [replaceTarget, setReplaceTarget] = useState<HujjatFile | null>(null);
 
   const data = folderQ.data;
   const caps = data?.caps;
@@ -262,22 +273,53 @@ export default function HujjatlarFolderPage() {
     [data?.files, previewId],
   );
 
+  const activeFiles = useMemo(() => (data?.files ?? []).filter((f) => !f.archivedAt), [data?.files]);
+  const archivedFiles = useMemo(
+    () =>
+      (data?.files ?? [])
+        .filter((f) => f.archivedAt)
+        .sort((a, b) => String(b.archivedAt).localeCompare(String(a.archivedAt))),
+    [data?.files],
+  );
+  const tabFiles = tab === "archive" ? archivedFiles : activeFiles;
+
   const filteredFiles = useMemo(() => {
-    const list = data?.files ?? [];
     const q = deferredSearch.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((f) => f.originalName.toLowerCase().includes(q));
-  }, [data?.files, deferredSearch]);
+    if (!q) return tabFiles;
+    return tabFiles.filter((f) => f.originalName.toLowerCase().includes(q));
+  }, [tabFiles, deferredSearch]);
 
   function openNameDialog(file: File) {
     setPendingFile(file);
-    setDisplayName(suggestLatinName(file.name));
+    setDisplayName(
+      replaceTarget ? suggestLatinName(replaceTarget.originalName) : suggestLatinName(file.name),
+    );
   }
 
   function closeNameDialog() {
     setPendingFile(null);
     setDisplayName("");
+    setReplaceTarget(null);
     if (inputRef.current) inputRef.current.value = "";
+  }
+
+  function startReplace(file: HujjatFile) {
+    setPreviewId(null);
+    setReplaceTarget(file);
+  }
+
+  async function onUnarchive(file: HujjatFile) {
+    if (!window.confirm(`«${file.originalName}» arxivdan amaldagi fayllarga qaytarilsinmi?`)) return;
+    try {
+      await unarchiveM.mutateAsync(file.id);
+      toast({ title: "Arxivdan qaytarildi", description: file.originalName });
+    } catch (err) {
+      toast({
+        title: "Qaytarilmadi",
+        description: (err as Error).message,
+        variant: "destructive",
+      });
+    }
   }
 
   function onPickFiles(list: FileList | File[] | null) {
@@ -305,11 +347,17 @@ export default function HujjatlarFolderPage() {
       return;
     }
     try {
-      const res = await uploadM.mutateAsync({ file: pendingFile, displayName: name });
+      const res = await uploadM.mutateAsync({
+        file: pendingFile,
+        displayName: name,
+        replacesFileId: replaceTarget?.id ?? null,
+      });
       await folderQ.refetch();
       toast({
-        title: "Yuklandi",
-        description: res.file?.originalName || name,
+        title: res.archivedFileId ? "Yangi shartnoma yuklandi" : "Yuklandi",
+        description: res.archivedFileId
+          ? `«${replaceTarget?.originalName}» arxivga o‘tkazildi`
+          : res.file?.originalName || name,
       });
       closeNameDialog();
     } catch (err) {
@@ -551,15 +599,41 @@ export default function HujjatlarFolderPage() {
 
       <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
         <div className="flex flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-semibold text-foreground">
-            Fayllar · {filteredFiles.length}
-            {deferredSearch.trim() ? (
-              <span className="font-normal text-muted-foreground">
-                {" "}
-                / {data.files.length}
-              </span>
-            ) : null}
-          </p>
+          <div className="inline-flex w-full rounded-xl bg-muted p-1 sm:w-auto" role="tablist">
+            {(
+              [
+                { id: "active", label: "Amaldagi", Icon: FileText, count: activeFiles.length },
+                { id: "archive", label: "Arxiv", Icon: Archive, count: archivedFiles.length },
+              ] as const
+            ).map(({ id: tabId, label, Icon, count }) => (
+              <button
+                key={tabId}
+                type="button"
+                role="tab"
+                aria-selected={tab === tabId}
+                onClick={() => setTab(tabId)}
+                className={cn(
+                  "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition sm:flex-none",
+                  tab === tabId
+                    ? tabId === "archive"
+                      ? "bg-amber-500 text-white shadow-sm"
+                      : "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+                <span
+                  className={cn(
+                    "rounded-md px-1.5 text-[11px] tabular-nums",
+                    tab === tabId && tabId === "archive" ? "bg-white/25" : "bg-background/70",
+                  )}
+                >
+                  {deferredSearch.trim() && tab === tabId ? `${filteredFiles.length}/${count}` : count}
+                </span>
+              </button>
+            ))}
+          </div>
           <div className="relative w-full sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -575,16 +649,24 @@ export default function HujjatlarFolderPage() {
         </div>
         {filteredFiles.length === 0 ? (
           <HujjatEmpty
-            title={data.files.length === 0 ? "Hozircha fayl yo‘q" : "Qidiruv bo‘yicha fayl topilmadi"}
+            title={
+              tabFiles.length > 0
+                ? "Qidiruv bo‘yicha fayl topilmadi"
+                : tab === "archive"
+                  ? "Arxiv bo‘sh"
+                  : "Hozircha fayl yo‘q"
+            }
             hint={
-              data.files.length === 0
-                ? caps?.canUpload
-                  ? "Yuqoridagi tugma yoki yuklash kartasi orqali yuklang."
-                  : "Bu papkada hali hujjat saqlanmagan."
-                : "Lotincha nom bilan qayta qidiring."
+              tabFiles.length > 0
+                ? "Lotincha nom bilan qayta qidiring."
+                : tab === "archive"
+                  ? "Faylning «Arxiv» tugmasi orqali yangi versiya yuklansa, eskisi shu yerga tushadi."
+                  : caps?.canUpload
+                    ? "Yuqoridagi tugma yoki yuklash kartasi orqali yuklang."
+                    : "Bu papkada hali hujjat saqlanmagan."
             }
             action={
-              data.files.length === 0 && caps?.canUpload ? (
+              tab === "active" && tabFiles.length === 0 && caps?.canUpload ? (
                 <Button
                   className="gap-2 bg-teal-700 text-white hover:bg-teal-600"
                   onClick={() => inputRef.current?.click()}
@@ -600,7 +682,10 @@ export default function HujjatlarFolderPage() {
             {filteredFiles.map((f) => (
               <li
                 key={f.id}
-                className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                className={cn(
+                  "flex flex-col gap-3 px-4 py-3.5 xl:flex-row xl:items-center xl:justify-between",
+                  f.archivedAt && "bg-amber-500/[0.04]",
+                )}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -623,7 +708,27 @@ export default function HujjatlarFolderPage() {
                         >
                           {f.ext || "file"}
                         </span>
+                        {f.archivedAt ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                            <Archive className="h-3 w-3" />
+                            Arxiv
+                          </span>
+                        ) : null}
                       </div>
+                      {f.archivedAt ? (
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                          <span>
+                            Arxivlandi: {formatHujjatDate(f.archivedAt)}
+                            {f.archivedByName ? ` · ${f.archivedByName}` : ""}
+                          </span>
+                          {f.replacedByName ? (
+                            <span className="inline-flex min-w-0 items-center gap-1">
+                              <ArrowRight className="h-3 w-3 shrink-0" />
+                              <span className="truncate">o‘rniga: {f.replacedByName}</span>
+                            </span>
+                          ) : null}
+                        </p>
+                      ) : null}
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                         <span>{f.sizeLabel}</span>
                         <span>{f.uploadedByName || "—"}</span>
@@ -636,7 +741,7 @@ export default function HujjatlarFolderPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 xl:shrink-0 xl:justify-end">
                   <Button
                     size="sm"
                     variant="outline"
@@ -682,6 +787,30 @@ export default function HujjatlarFolderPage() {
                       ) : null}
                     </>
                   ) : null}
+                  {caps?.canUpload && !f.archivedAt ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-300"
+                      onClick={() => startReplace(f)}
+                      title="Yangi shartnoma yuklang — bu fayl avtomatik arxivga tushadi"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      Arxiv
+                    </Button>
+                  ) : null}
+                  {caps?.canDelete && f.archivedAt ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      disabled={unarchiveM.isPending}
+                      onClick={() => void onUnarchive(f)}
+                    >
+                      <ArchiveRestore className="h-3.5 w-3.5" />
+                      Qaytarish
+                    </Button>
+                  ) : null}
                   {caps?.canDelete ? (
                     <Button
                       size="sm"
@@ -704,10 +833,20 @@ export default function HujjatlarFolderPage() {
       {pendingFile ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-md rounded-3xl border border-border bg-card p-5 shadow-2xl">
-            <h3 className="text-base font-bold text-foreground">Fayl nomini kiriting</h3>
+            <h3 className="text-base font-bold text-foreground">
+              {replaceTarget ? "Yangi shartnoma nomi" : "Fayl nomini kiriting"}
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Nom majburiy. Faqat lotin harflari (A–Z). Shu nom bilan saqlanadi.
             </p>
+            {replaceTarget ? (
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                <Archive className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Saqlangach <b className="break-all">«{replaceTarget.originalName}»</b> avtomatik arxivga tushadi.
+                </span>
+              </div>
+            ) : null}
             <p className="mt-3 truncate rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
               Tanlangan: {pendingFile.name}
             </p>
@@ -745,6 +884,49 @@ export default function HujjatlarFolderPage() {
         </div>
       ) : null}
 
+      {replaceTarget && !pendingFile ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-4">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-border bg-card shadow-2xl">
+            <div className="flex items-start gap-3 border-b border-amber-500/20 bg-amber-500/10 px-5 py-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-sm">
+                <Archive className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-foreground">Arxivga o‘tkazish</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Shartnoma muddati tugaganda yangisini yuklang — eskisi avtomatik arxivga tushadi.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-3 px-5 py-4 text-sm">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <p className="text-[11px] font-semibold uppercase text-muted-foreground">Eski shartnoma</p>
+                <p className="mt-0.5 break-all font-semibold text-foreground">{replaceTarget.originalName}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Yuklangan: {formatHujjatDate(replaceTarget.uploadedAt)}
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Arxivdagi fayl o‘chirilmaydi: «Arxiv» bo‘limida ko‘rish va yuklab olish mumkin.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
+              <Button type="button" variant="outline" onClick={() => setReplaceTarget(null)}>
+                Bekor
+              </Button>
+              <Button
+                type="button"
+                className="gap-2 bg-teal-700 text-white hover:bg-teal-600"
+                onClick={() => inputRef.current?.click()}
+              >
+                <Upload className="h-4 w-4" />
+                Yangi shartnoma tanlash
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {infoFile ? <FileActivityPanel file={infoFile} onClose={() => setInfoFile(null)} /> : null}
 
       {previewFile ? (
@@ -762,7 +944,24 @@ export default function HujjatlarFolderPage() {
                   SHA-256: {previewFile.sha256}
                 </p>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
+                {previewFile.archivedAt ? (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    <Archive className="h-3.5 w-3.5" />
+                    Arxivda
+                  </span>
+                ) : caps?.canUpload ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-300"
+                    onClick={() => startReplace(previewFile)}
+                    title="Yangi shartnoma yuklang — bu fayl avtomatik arxivga tushadi"
+                  >
+                    <Archive className="h-3.5 w-3.5" />
+                    Arxiv
+                  </Button>
+                ) : null}
                 {caps?.canDownload ? (
                   <Button
                     size="sm"

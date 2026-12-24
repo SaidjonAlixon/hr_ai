@@ -261,7 +261,7 @@ router.get("/hujjatlar/sections", requireAuth, async (req: AuthRequest, res): Pr
     const fileCounts = await db.execute(sql`
       SELECT folder_id, COUNT(*)::int AS cnt
       FROM document_files
-      WHERE deleted_at IS NULL
+      WHERE deleted_at IS NULL AND archived_at IS NULL
       GROUP BY folder_id
     `);
     const countMap = new Map<number, number>();
@@ -359,6 +359,7 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
         and(eq(documentFilesTable.folderId, folderId), isNull(documentFilesTable.deletedAt)),
       )
       .orderBy(desc(documentFilesTable.uploadedAt));
+    const nameById = new Map(files.map((f) => [f.id, f.originalName]));
 
     const childFolders = await db
       .select()
@@ -372,7 +373,7 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
       const childCounts = await db.execute(sql`
         SELECT folder_id, COUNT(*)::int AS cnt
         FROM document_files
-        WHERE deleted_at IS NULL AND folder_id IN (${sql.join(
+        WHERE deleted_at IS NULL AND archived_at IS NULL AND folder_id IN (${sql.join(
           ids.map((id) => sql`${id}`),
           sql`, `,
         )})
@@ -433,6 +434,10 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
         uploadedById: f.uploadedById,
         uploadedByName: f.uploadedByName,
         uploadedAt: f.uploadedAt?.toISOString?.() || f.uploadedAt,
+        archivedAt: f.archivedAt?.toISOString?.() ?? null,
+        archivedByName: f.archivedByName ?? null,
+        replacedByFileId: f.replacedByFileId ?? null,
+        replacedByName: f.replacedByFileId ? nameById.get(f.replacedByFileId) ?? null : null,
         previewable:
           f.mimeType.startsWith("image/") ||
           f.mimeType === "application/pdf" ||
@@ -505,6 +510,32 @@ router.post(
         return;
       }
 
+      const replacesRaw = Number(req.headers["x-replaces-file-id"]);
+      const replacesId = Number.isFinite(replacesRaw) && replacesRaw > 0 ? replacesRaw : null;
+      let replaced: typeof documentFilesTable.$inferSelect | null = null;
+      if (replacesId) {
+        const [old] = await db
+          .select()
+          .from(documentFilesTable)
+          .where(
+            and(
+              eq(documentFilesTable.id, replacesId),
+              eq(documentFilesTable.folderId, folderId),
+              isNull(documentFilesTable.deletedAt),
+            ),
+          )
+          .limit(1);
+        if (!old) {
+          res.status(404).json({ error: "Almashtiriladigan eski fayl topilmadi" });
+          return;
+        }
+        if (old.archivedAt) {
+          res.status(409).json({ error: "Bu fayl allaqachon arxivda" });
+          return;
+        }
+        replaced = old;
+      }
+
       const fileName = buildStoredFileName(displayRaw, sourceName);
       const ext = extOf(fileName) || extOf(sourceName);
       if (!HUJJATLAR_ALLOWED_EXTS.has(ext)) {
@@ -572,8 +603,31 @@ router.post(
         ...clientMeta(req),
       });
 
+      if (replaced) {
+        await db
+          .update(documentFilesTable)
+          .set({
+            archivedAt: new Date(),
+            archivedById: user.id,
+            archivedByName: user.fullName || user.login || `user#${user.id}`,
+            replacedByFileId: row!.id,
+          })
+          .where(and(eq(documentFilesTable.id, replaced.id), isNull(documentFilesTable.archivedAt)));
+        await logHujjatAccess({
+          userId: user.id,
+          userName: user.fullName,
+          action: "archive",
+          fileId: replaced.id,
+          folderId,
+          sectionId: folder.sectionId,
+          detail: `${replaced.originalName} → ${fileName}`,
+          ...clientMeta(req),
+        });
+      }
+
       res.status(201).json({
         ok: true,
+        archivedFileId: replaced?.id ?? null,
         file: {
           id: row!.id,
           originalName: row!.originalName,
@@ -1043,6 +1097,55 @@ router.delete("/hujjatlar/files/:id", requireAuth, async (req: AuthRequest, res)
   } catch (err) {
     logger.error({ err }, "DELETE /hujjatlar/files/:id");
     res.status(503).json({ error: "O‘chirilmadi" });
+  }
+});
+
+/** POST /hujjatlar/files/:id/unarchive — arxivdan qaytarish (direktor / bosh admin) */
+router.post("/hujjatlar/files/:id/unarchive", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  try {
+    await ensureHujjatlarSchema();
+    const user = await actorWithName(req);
+    if (!hasFullHujjatAccess(user)) {
+      res.status(403).json({ error: "Arxivdan qaytarish faqat direktor va bosh admin uchun" });
+      return;
+    }
+    const fileId = Number(req.params.id);
+    const [file] = await db
+      .select()
+      .from(documentFilesTable)
+      .where(and(eq(documentFilesTable.id, fileId), isNull(documentFilesTable.deletedAt)))
+      .limit(1);
+    if (!file) {
+      res.status(404).json({ error: "Fayl topilmadi" });
+      return;
+    }
+    if (!file.archivedAt) {
+      res.status(409).json({ error: "Fayl arxivda emas" });
+      return;
+    }
+    await db
+      .update(documentFilesTable)
+      .set({ archivedAt: null, archivedById: null, archivedByName: null, replacedByFileId: null })
+      .where(eq(documentFilesTable.id, fileId));
+    const [folder] = await db
+      .select({ sectionId: documentFoldersTable.sectionId })
+      .from(documentFoldersTable)
+      .where(eq(documentFoldersTable.id, file.folderId))
+      .limit(1);
+    await logHujjatAccess({
+      userId: user.id,
+      userName: user.fullName,
+      action: "unarchive",
+      fileId,
+      folderId: file.folderId,
+      sectionId: folder?.sectionId,
+      detail: file.originalName,
+      ...clientMeta(req),
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    logger.error({ err }, "POST /hujjatlar/files/:id/unarchive");
+    res.status(503).json({ error: "Arxivdan qaytarilmadi" });
   }
 });
 

@@ -51,6 +51,10 @@ export type HujjatFile = {
   uploadedByName: string | null;
   uploadedAt: string;
   previewable: boolean;
+  archivedAt?: string | null;
+  archivedByName?: string | null;
+  replacedByFileId?: number | null;
+  replacedByName?: string | null;
 };
 
 export type HujjatGrant = {
@@ -332,7 +336,7 @@ export function useHujjatFileActivity(fileId: number | null, enabled = true) {
 export function useUploadHujjatFile(folderId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (opts: { file: File; displayName: string }) => {
+    mutationFn: async (opts: { file: File; displayName: string; replacesFileId?: number | null }) => {
       const name = opts.displayName.trim();
       if (!isLatinHujjatName(name)) {
         throw new Error(
@@ -346,12 +350,13 @@ export function useUploadHujjatFile(folderId: number) {
           "Content-Type": opts.file.type || "application/octet-stream",
           "X-File-Name": encodeURIComponent(opts.file.name),
           "X-Display-Name": encodeURIComponent(name),
+          ...(opts.replacesFileId ? { "X-Replaces-File-Id": String(opts.replacesFileId) } : {}),
         },
         body: opts.file,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((data as { error?: string }).error || "Yuklanmadi");
-      return data as { ok: boolean; file: HujjatFile };
+      return data as { ok: boolean; file: HujjatFile; archivedFileId?: number | null };
     },
     onSuccess: async () => {
       await Promise.all([
@@ -369,6 +374,19 @@ export function useDeleteHujjatFile() {
   return useMutation({
     mutationFn: (fileId: number) =>
       api<{ ok: boolean }>(`/hujjatlar/files/${fileId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["hujjatlar-folder"] });
+      void qc.invalidateQueries({ queryKey: ["hujjatlar-sections"] });
+      void qc.invalidateQueries({ queryKey: ["hujjatlar-audit"] });
+    },
+  });
+}
+
+export function useUnarchiveHujjatFile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fileId: number) =>
+      api<{ ok: boolean }>(`/hujjatlar/files/${fileId}/unarchive`, { method: "POST" }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["hujjatlar-folder"] });
       void qc.invalidateQueries({ queryKey: ["hujjatlar-sections"] });

@@ -2643,6 +2643,7 @@ ALTER TABLE document_files ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 ALTER TABLE document_files ADD COLUMN IF NOT EXISTS archived_by_id INTEGER;
 ALTER TABLE document_files ADD COLUMN IF NOT EXISTS archived_by_name TEXT;
 ALTER TABLE document_files ADD COLUMN IF NOT EXISTS replaced_by_file_id INTEGER;
+ALTER TABLE document_files ADD COLUMN IF NOT EXISTS original_size_bytes BIGINT;
 CREATE TABLE IF NOT EXISTS document_permissions (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL,

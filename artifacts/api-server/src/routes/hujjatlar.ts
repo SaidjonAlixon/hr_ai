@@ -32,6 +32,7 @@ import {
 import { HUJJATLAR_ALLOWED_EXTS, mimeForExt } from "../lib/hujjatlar-catalog";
 import { HUJJAT_SHEET_EXTS, previewHujjatSheet } from "../lib/hujjatlar-sheet";
 import { HUJJAT_DOC_EXTS, previewHujjatDoc } from "../lib/hujjatlar-doc";
+import { compressHujjatBuffer } from "../lib/hujjatlar-compress";
 import {
   buildHujjatAuditPdf,
   buildHujjatAuditXlsx,
@@ -259,14 +260,18 @@ router.get("/hujjatlar/sections", requireAuth, async (req: AuthRequest, res): Pr
       .orderBy(asc(documentFoldersTable.position), asc(documentFoldersTable.id));
 
     const fileCounts = await db.execute(sql`
-      SELECT folder_id, COUNT(*)::int AS cnt
+      SELECT folder_id,
+             COUNT(*) FILTER (WHERE archived_at IS NULL)::int AS cnt,
+             COALESCE(SUM(size_bytes), 0)::bigint AS bytes
       FROM document_files
-      WHERE deleted_at IS NULL AND archived_at IS NULL
+      WHERE deleted_at IS NULL
       GROUP BY folder_id
     `);
     const countMap = new Map<number, number>();
-    for (const row of fileCounts.rows as Array<{ folder_id: number; cnt: number }>) {
+    const bytesMap = new Map<number, number>();
+    for (const row of fileCounts.rows as Array<{ folder_id: number; cnt: number; bytes: string | number }>) {
       countMap.set(Number(row.folder_id), Number(row.cnt));
+      bytesMap.set(Number(row.folder_id), Number(row.bytes) || 0);
     }
 
     const out = [];
@@ -290,6 +295,7 @@ router.get("/hujjatlar/sections", requireAuth, async (req: AuthRequest, res): Pr
           position: f.position,
           parentFolderId: f.parentFolderId ?? null,
           fileCount: countMap.get(f.id) || 0,
+          sizeBytes: bytesMap.get(f.id) || 0,
           childCount: folders.filter((c) => c.parentFolderId === f.id).length,
         });
       }
@@ -368,19 +374,23 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
       .orderBy(asc(documentFoldersTable.position), asc(documentFoldersTable.id));
 
     const childCountMap = new Map<number, number>();
+    const childBytesMap = new Map<number, number>();
     if (childFolders.length) {
       const ids = childFolders.map((c) => c.id);
       const childCounts = await db.execute(sql`
-        SELECT folder_id, COUNT(*)::int AS cnt
+        SELECT folder_id,
+               COUNT(*) FILTER (WHERE archived_at IS NULL)::int AS cnt,
+               COALESCE(SUM(size_bytes), 0)::bigint AS bytes
         FROM document_files
-        WHERE deleted_at IS NULL AND archived_at IS NULL AND folder_id IN (${sql.join(
+        WHERE deleted_at IS NULL AND folder_id IN (${sql.join(
           ids.map((id) => sql`${id}`),
           sql`, `,
         )})
         GROUP BY folder_id
       `);
-      for (const row of childCounts.rows as Array<{ folder_id: number; cnt: number }>) {
+      for (const row of childCounts.rows as Array<{ folder_id: number; cnt: number; bytes: string | number }>) {
         childCountMap.set(Number(row.folder_id), Number(row.cnt));
+        childBytesMap.set(Number(row.folder_id), Number(row.bytes) || 0);
       }
     }
 
@@ -422,6 +432,7 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
         position: c.position,
         parentFolderId: c.parentFolderId ?? null,
         fileCount: childCountMap.get(c.id) || 0,
+        sizeBytes: childBytesMap.get(c.id) || 0,
       })),
       files: files.map((f) => ({
         id: f.id,
@@ -430,6 +441,7 @@ router.get("/hujjatlar/folders/:id", requireAuth, async (req: AuthRequest, res):
         ext: f.ext,
         sizeBytes: f.sizeBytes,
         sizeLabel: formatBytes(Number(f.sizeBytes) || 0),
+        originalSizeBytes: f.originalSizeBytes ?? null,
         sha256: f.sha256,
         uploadedById: f.uploadedById,
         uploadedByName: f.uploadedByName,
@@ -545,7 +557,9 @@ router.post(
         return;
       }
 
-      const sha256 = createHash("sha256").update(buffer).digest("hex");
+      const packed = await compressHujjatBuffer(buffer, ext);
+      const body = packed.buffer;
+      const sha256 = createHash("sha256").update(body).digest("hex");
       const [dup] = await db
         .select({ id: documentFilesTable.id })
         .from(documentFilesTable)
@@ -569,7 +583,7 @@ router.post(
       const mime =
         (req.headers["content-type"] as string)?.split(";")[0]?.trim() || mimeForExt(ext);
       const stored = await storeUploadBuffer({
-        buffer,
+        buffer: body,
         fileName,
         mimeType: mime,
         folder: "hujjatlar",
@@ -583,7 +597,8 @@ router.post(
           originalName: fileName,
           mimeType: mime,
           ext,
-          sizeBytes: buffer.length,
+          sizeBytes: body.length,
+          originalSizeBytes: packed.compressed ? packed.originalBytes : null,
           storageKey: stored.key,
           fileUrl: stored.url,
           sha256,
@@ -599,7 +614,9 @@ router.post(
         fileId: row!.id,
         folderId,
         sectionId: folder.sectionId,
-        detail: `${fileName} · ${sha256.slice(0, 12)}…`,
+        detail: packed.compressed
+          ? `${fileName} · ${formatBytes(packed.originalBytes)} → ${formatBytes(body.length)} · ${sha256.slice(0, 12)}…`
+          : `${fileName} · ${sha256.slice(0, 12)}…`,
         ...clientMeta(req),
       });
 
@@ -634,7 +651,8 @@ router.post(
           mimeType: row!.mimeType,
           ext: row!.ext,
           sizeBytes: row!.sizeBytes,
-          sizeLabel: formatBytes(buffer.length),
+          sizeLabel: formatBytes(body.length),
+          originalSizeBytes: row!.originalSizeBytes ?? null,
           sha256: row!.sha256,
           uploadedByName: row!.uploadedByName,
           uploadedAt: row!.uploadedAt,

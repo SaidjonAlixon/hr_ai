@@ -26,7 +26,17 @@ export type HujjatFolderCard = {
   parentFolderId?: number | null;
   childCount?: number;
   fileCount: number;
+  /** Papkadagi barcha fayllar (arxiv bilan) hajmi, bayt */
+  sizeBytes?: number;
 };
+
+/** Hajmni doim MB da: 0.35 MB, 4.82 MB, 128.4 MB */
+export function formatHujjatMb(bytes: number | null | undefined): string {
+  const mb = Math.max(0, Number(bytes) || 0) / (1024 * 1024);
+  if (mb === 0) return "0 MB";
+  if (mb < 0.01) return "0.01 MB";
+  return `${mb < 100 ? mb.toFixed(2) : mb.toFixed(1)} MB`;
+}
 
 export type HujjatSection = {
   id: number;
@@ -46,6 +56,7 @@ export type HujjatFile = {
   ext: string;
   sizeBytes: number;
   sizeLabel: string;
+  originalSizeBytes?: number | null;
   sha256: string;
   uploadedById: number | null;
   uploadedByName: string | null;

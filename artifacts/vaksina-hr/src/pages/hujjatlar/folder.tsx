@@ -17,6 +17,8 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRight,
+  HardDrive,
+  Minimize2,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -28,6 +30,7 @@ import {
   downloadHujjatFile,
   hujjatFileViewUrl,
   formatHujjatDate,
+  formatHujjatMb,
   shortHash,
   HUJJAT_TONE,
   isLatinHujjatName,
@@ -282,6 +285,18 @@ export default function HujjatlarFolderPage() {
     [data?.files],
   );
   const tabFiles = tab === "archive" ? archivedFiles : activeFiles;
+  const folderBytes = useMemo(
+    () => (data?.files ?? []).reduce((n, f) => n + (Number(f.sizeBytes) || 0), 0),
+    [data?.files],
+  );
+  const savedBytes = useMemo(
+    () =>
+      (data?.files ?? []).reduce(
+        (n, f) => n + (f.originalSizeBytes ? Math.max(0, f.originalSizeBytes - Number(f.sizeBytes)) : 0),
+        0,
+      ),
+    [data?.files],
+  );
 
   const filteredFiles = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -472,7 +487,17 @@ export default function HujjatlarFolderPage() {
               </nav>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">{data.folder.title}</h1>
               <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{data.folder.description}</p>
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1 text-xs font-bold tabular-nums text-foreground ring-1 ring-border">
+                  <HardDrive className="h-3.5 w-3.5 text-muted-foreground" />
+                  {activeFiles.length} fayl · {formatHujjatMb(folderBytes)}
+                </span>
+                {savedBytes > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-2.5 py-1 text-xs font-bold tabular-nums text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-300">
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    Siqish {formatHujjatMb(savedBytes)} tejadi
+                  </span>
+                ) : null}
                 <CapPills caps={caps} size="md" />
               </div>
             </div>
@@ -525,9 +550,10 @@ export default function HujjatlarFolderPage() {
                   <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                     {c.description || "Ichki papka"}
                   </p>
-                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                  <p className="mt-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
                     {c.fileCount} fayl
                     {(c.childCount || 0) > 0 ? ` · ${c.childCount} ichki` : ""}
+                    {` · ${formatHujjatMb(c.sizeBytes)}`}
                   </p>
                 </div>
               </Link>
@@ -588,7 +614,7 @@ export default function HujjatlarFolderPage() {
             ))}
           </span>
           <span className="mt-3 max-w-xl text-xs text-muted-foreground">
-            Nom majburiy va faqat lotincha · 1 ta fayl · ko‘pi bilan 25 MB · keyin tahrirlab bo‘lmaydi
+            Nom majburiy va faqat lotincha · 1 ta fayl · ko‘pi bilan 25 MB · PDF va rasmlar sifatini saqlab avtomatik siqiladi
           </span>
           <span className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white shadow-sm">
             <Upload className="h-4 w-4" />
@@ -730,7 +756,18 @@ export default function HujjatlarFolderPage() {
                         </p>
                       ) : null}
                       <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                        <span>{f.sizeLabel}</span>
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatHujjatMb(f.sizeBytes)}
+                        </span>
+                        {f.originalSizeBytes ? (
+                          <span
+                            className="inline-flex items-center gap-1 font-semibold tabular-nums text-emerald-700 dark:text-emerald-300"
+                            title="Sifat saqlangan holda siqildi"
+                          >
+                            <Minimize2 className="h-3 w-3" />
+                            {formatHujjatMb(f.originalSizeBytes)} dan siqildi
+                          </span>
+                        ) : null}
                         <span>{f.uploadedByName || "—"}</span>
                         <span>{formatHujjatDate(f.uploadedAt)}</span>
                         <span className="inline-flex items-center gap-1 font-mono" title={f.sha256}>

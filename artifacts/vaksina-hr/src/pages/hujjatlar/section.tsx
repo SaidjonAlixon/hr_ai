@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useParams, Redirect } from "wouter";
-import { Folder, ArrowRight } from "lucide-react";
+import { Folder, ArrowRight, HardDrive } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useHujjatAccess, useHujjatSections, HUJJAT_TONE } from "@/lib/hujjatlar-api";
+import { useHujjatAccess, useHujjatSections, HUJJAT_TONE, formatHujjatMb } from "@/lib/hujjatlar-api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +58,7 @@ export default function HujjatlarSectionPage() {
   }
 
   const fileTotal = section.folders.reduce((n, f) => n + (f.fileCount || 0), 0);
+  const bytesTotal = section.folders.reduce((n, f) => n + (f.sizeBytes || 0), 0);
 
   return (
     <HujjatShell>
@@ -67,7 +68,7 @@ export default function HujjatlarSectionPage() {
           <HujjatBack href="/hujjatlar" label="Arxiv" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">
-              {section.position}-bo‘lim · {roots.length} papka · {fileTotal} fayl
+              {section.position}-bo‘lim · {roots.length} papka · {fileTotal} fayl · {formatHujjatMb(bytesTotal)}
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {section.title}
@@ -120,9 +121,15 @@ export default function HujjatlarSectionPage() {
                     <h2 className="truncate text-base font-bold text-foreground group-hover:text-teal-700 dark:group-hover:text-teal-300">
                       {f.title}
                     </h2>
-                    <p className="text-xs font-semibold text-muted-foreground">
-                      {f.fileCount} fayl
-                      {(f.childCount || 0) > 0 ? ` · ${f.childCount} papka` : ""}
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground">
+                      <span>
+                        {f.fileCount} fayl
+                        {(f.childCount || 0) > 0 ? ` · ${f.childCount} papka` : ""}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-card/80 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-foreground ring-1 ring-black/5 dark:ring-white/10">
+                        <HardDrive className="h-3 w-3 text-muted-foreground" />
+                        {formatHujjatMb(f.sizeBytes)}
+                      </span>
                     </p>
                   </div>
                 </div>

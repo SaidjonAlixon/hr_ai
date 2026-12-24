@@ -24,6 +24,7 @@ import {
   useDeleteHujjatFolder,
   HUJJAT_ICON_TONES,
   HUJJAT_TONE,
+  formatHujjatMb,
   type HujjatFolderCard,
   type HujjatSection,
 } from "@/lib/hujjatlar-api";
@@ -258,6 +259,7 @@ export default function HujjatlarManagePage() {
                   <span className="shrink-0 text-[10px] text-muted-foreground">
                     {f.fileCount} fayl
                     {(f.childCount || 0) > 0 ? ` · ${f.childCount} ichki` : ""}
+                    {` · ${formatHujjatMb(f.sizeBytes)}`}
                   </span>
                 </div>
                 {f.description ? (

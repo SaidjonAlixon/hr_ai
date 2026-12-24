@@ -10,7 +10,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useHujjatAccess, useHujjatSections, HUJJAT_TONE } from "@/lib/hujjatlar-api";
+import { useHujjatAccess, useHujjatSections, HUJJAT_TONE, formatHujjatMb } from "@/lib/hujjatlar-api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +73,10 @@ export default function HujjatlarPage() {
     (n, s) => n + s.folders.reduce((m, f) => m + (f.fileCount || 0), 0),
     0,
   );
+  const bytesTotal = sections.reduce(
+    (n, s) => n + s.folders.reduce((m, f) => m + (f.sizeBytes || 0), 0),
+    0,
+  );
 
   return (
     <HujjatShell>
@@ -127,11 +131,12 @@ export default function HujjatlarPage() {
             )}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               { label: "Bo‘lim", value: sections.length },
               { label: "Papka", value: folderTotal },
               { label: "Fayl", value: fileTotal },
+              { label: "Hajm", value: formatHujjatMb(bytesTotal) },
             ].map((item) => (
               <div key={item.label} className="rounded-2xl border border-border bg-muted/70 px-4 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -171,6 +176,7 @@ export default function HujjatlarPage() {
             const tone = HUJJAT_TONE[SECTION_TONES[idx % SECTION_TONES.length]!] || HUJJAT_TONE.teal;
             const roots = s.rootFolders ?? s.folders.filter((f) => !f.parentFolderId);
             const files = s.folders.reduce((n, f) => n + (f.fileCount || 0), 0);
+            const bytes = s.folders.reduce((n, f) => n + (f.sizeBytes || 0), 0);
             return (
               <Link
                 key={s.id}
@@ -190,6 +196,9 @@ export default function HujjatlarPage() {
                     <div className="text-right">
                       <p className="text-sm font-bold text-foreground">{roots.length} papka</p>
                       <p className="text-xs text-muted-foreground">{files} fayl</p>
+                      <p className="text-xs font-semibold tabular-nums text-muted-foreground">
+                        {formatHujjatMb(bytes)}
+                      </p>
                     </div>
                   </div>
                 </div>

@@ -57,6 +57,8 @@ export const documentFilesTable = pgTable(
     mimeType: text("mime_type").notNull().default("application/octet-stream"),
     ext: text("ext").notNull().default(""),
     sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
+    /** Siqishdan oldingi hajm (siqilmagan bo‘lsa null) */
+    originalSizeBytes: bigint("original_size_bytes", { mode: "number" }),
     storageKey: text("storage_key").notNull(),
     fileUrl: text("file_url").notNull(),
     sha256: text("sha256").notNull(),

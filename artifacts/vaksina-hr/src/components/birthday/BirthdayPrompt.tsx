@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useLocation } from "wouter";
-import { Cake, Loader2, PartyPopper, X } from "lucide-react";
+import { ChevronDown, Loader2, X } from "lucide-react";
+import { Balloon, CakeArt, GiftBox, Sparkle } from "./BirthdayArt";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,24 @@ const MONTHS = [
   "Noyabr",
   "Dekabr",
 ];
-const CONFETTI = ["#f472b6", "#facc15", "#38bdf8", "#a78bfa", "#34d399", "#fb7185"];
+const GOLD = "linear-gradient(135deg,#fff4c2,#f5c04a 50%,#b7791f)";
+const ROSE_GOLD = "linear-gradient(135deg,#ffe4e6,#f4a3b4 50%,#b4536a)";
+const CHAMPAGNE = "linear-gradient(135deg,#ffffff,#f1e4c8 55%,#c9a86a)";
+const FOIL = Array.from({ length: 12 }, (_, i) => ({
+  x: (i * 29 + 7) % 96,
+  w: 4 + (i % 3),
+  c: [GOLD, ROSE_GOLD, CHAMPAGNE][i % 3]!,
+  d: 5.5 + (i % 4) * 0.9,
+  delay: -((i * 0.83) % 6),
+}));
+const SPARKS = [
+  { x: 33, y: 14, size: 12, delay: 0 },
+  { x: 62, y: 10, size: 9, delay: 0.9 },
+  { x: 74, y: 30, size: 14, delay: 1.6 },
+  { x: 46, y: 26, size: 7, delay: 0.4 },
+  { x: 6, y: 12, size: 8, delay: 2.1 },
+  { x: 88, y: 16, size: 7, delay: 1.2 },
+];
 
 function snoozeKey(userId: number) {
   return `vaksina-bday-snooze:${userId}`;
@@ -115,90 +133,145 @@ export function BirthdayPrompt() {
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/55 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-[#0b0718]/60 backdrop-blur-md sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bday-title"
     >
       <style>{`
-        @keyframes bday-rise { from { transform: translateY(40px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
-        @keyframes bday-pop { 0% { transform: scale(.85); opacity: 0 } 60% { transform: scale(1.03); opacity: 1 } 100% { transform: scale(1) } }
-        @keyframes bday-float { 0%,100% { transform: translateY(0) rotate(-4deg) } 50% { transform: translateY(-14px) rotate(4deg) } }
-        @keyframes bday-fall { 0% { transform: translateY(-20px) rotate(0); opacity: 0 } 10% { opacity: 1 } 100% { transform: translateY(420px) rotate(540deg); opacity: 0 } }
-        @keyframes bday-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(236,72,153,.45) } 50% { box-shadow: 0 0 0 14px rgba(236,72,153,0) } }
-        .bday-sheet { animation: bday-rise .45s cubic-bezier(.2,.9,.3,1.2) both }
-        @media (min-width: 640px) { .bday-sheet { animation: bday-pop .45s cubic-bezier(.2,.9,.3,1.2) both } }
-        .bday-float { animation: bday-float 3.2s ease-in-out infinite }
-        .bday-confetti { animation: bday-fall linear infinite }
-        .bday-cta { animation: bday-glow 2.2s ease-in-out infinite }
-        @media (prefers-reduced-motion: reduce) { .bday-sheet,.bday-float,.bday-confetti,.bday-cta { animation: none !important } }
+        @keyframes bday-rise { from { transform: translateY(48px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+        @keyframes bday-pop { 0% { transform: translateY(16px) scale(.94); opacity: 0 } 100% { transform: none; opacity: 1 } }
+        @keyframes bday-float { 0%,100% { transform: translateY(0) rotate(var(--r, 0deg)) } 50% { transform: translateY(-10px) rotate(calc(var(--r, 0deg) * -1)) } }
+        @keyframes bday-twinkle { 0%,100% { transform: scale(.4) rotate(0); opacity: .15 } 50% { transform: scale(1) rotate(45deg); opacity: 1 } }
+        @keyframes bday-foil { 0% { transform: translate3d(0,-24px,0) rotateX(0) rotateZ(0); opacity: 0 } 12% { opacity: .95 } 100% { transform: translate3d(14px,250px,0) rotateX(720deg) rotateZ(220deg); opacity: 0 } }
+        @keyframes bday-spin { to { transform: rotate(360deg) } }
+        @keyframes bday-flame { 0%,100% { transform: scale(1,1) } 50% { transform: scale(.88,1.12) } }
+        @keyframes bday-shine { 0% { transform: translateX(-120%) skewX(-20deg) } 60%,100% { transform: translateX(260%) skewX(-20deg) } }
+        @keyframes bday-aurora { 0%,100% { transform: translate(0,0) scale(1) } 50% { transform: translate(18px,-10px) scale(1.15) } }
+        .bday-sheet { animation: bday-rise .55s cubic-bezier(.16,1,.3,1) both }
+        @media (min-width: 640px) { .bday-sheet { animation: bday-pop .5s cubic-bezier(.16,1,.3,1) both } }
+        .bday-float { animation: bday-float 4.5s ease-in-out infinite }
+        .bday-twinkle { animation: bday-twinkle 2.6s ease-in-out infinite }
+        .bday-foil { animation: bday-foil linear infinite; transform-style: preserve-3d }
+        .bday-ring { animation: bday-spin 6s linear infinite }
+        .bday-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: bday-flame .9s ease-in-out infinite }
+        .bday-shine { animation: bday-shine 3.2s ease-in-out infinite }
+        .bday-aurora { animation: bday-aurora 9s ease-in-out infinite }
+        @media (prefers-reduced-motion: reduce) { .bday-sheet,.bday-float,.bday-twinkle,.bday-foil,.bday-ring,.bday-flame,.bday-shine,.bday-aurora { animation: none !important } }
       `}</style>
 
-      <div className="bday-sheet relative w-full max-w-md overflow-hidden rounded-t-[28px] bg-card shadow-2xl sm:rounded-[28px]">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          {Array.from({ length: 18 }).map((_, i) => (
-            <span
-              key={i}
-              className="bday-confetti absolute top-0 block h-2.5 w-1.5 rounded-sm"
-              style={{
-                left: `${(i * 37) % 100}%`,
-                background: CONFETTI[i % CONFETTI.length],
-                animationDuration: `${3.5 + (i % 5) * 0.7}s`,
-                animationDelay: `${(i % 7) * 0.45}s`,
-              }}
-            />
-          ))}
-        </div>
+      <div className="bday-sheet relative w-full max-w-[440px] overflow-hidden rounded-t-[32px] bg-card shadow-[0_30px_80px_-20px_rgba(30,10,60,.6)] ring-1 ring-white/10 sm:rounded-[32px]">
+        <div className="relative h-[184px] overflow-hidden bg-[radial-gradient(130%_90%_at_50%_0%,#3d1f78_0%,#1c1040_55%,#0e0a24_100%)] sm:h-[196px]">
+          <div className="bday-aurora pointer-events-none absolute -left-10 top-6 h-36 w-36 rounded-full bg-fuchsia-500/35 blur-3xl" />
+          <div className="bday-aurora pointer-events-none absolute -right-8 -top-6 h-40 w-40 rounded-full bg-amber-400/25 blur-3xl" style={{ animationDelay: "-4s" }} />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-300/60 to-transparent" />
 
-        <div className="relative bg-gradient-to-br from-pink-500 via-fuchsia-500 to-amber-400 px-6 pb-14 pt-6 text-white">
-          <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-white/50 sm:hidden" />
+          <div className="pointer-events-none absolute inset-0">
+            {FOIL.map((f, i) => (
+              <span
+                key={i}
+                className="bday-foil absolute top-0 block rounded-[1px]"
+                style={{
+                  left: `${f.x}%`,
+                  width: f.w,
+                  height: f.w * 1.8,
+                  background: f.c,
+                  animationDuration: `${f.d}s`,
+                  animationDelay: `${f.delay}s`,
+                }}
+              />
+            ))}
+            {SPARKS.map((s, i) => (
+              <Sparkle
+                key={i}
+                className="bday-twinkle absolute"
+                style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s` }}
+              />
+            ))}
+          </div>
+
+          <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-white/30 sm:hidden" />
           {open ? (
             <button
               type="button"
               onClick={snooze}
-              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 transition hover:bg-white/30"
+              className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white/80 backdrop-blur-md transition hover:bg-white/20 hover:text-white"
               aria-label="Keyinroq"
             >
               <X className="h-4 w-4" />
             </button>
           ) : null}
-          <div className="flex justify-center gap-4 text-4xl sm:text-5xl">
-            <span className="bday-float" style={{ animationDelay: "0s" }}>🎈</span>
-            <span className="bday-float" style={{ animationDelay: ".4s" }}>🎂</span>
-            <span className="bday-float" style={{ animationDelay: ".8s" }}>🎉</span>
-          </div>
+
+          <Balloon
+            light="#ffd1e8"
+            mid="#ec4899"
+            dark="#831843"
+            className="bday-float absolute left-[8%] top-[22%] h-[92px] w-[54px] drop-shadow-[0_10px_18px_rgba(236,72,153,.35)]"
+            style={{ "--r": "-6deg" } as CSSProperties}
+          />
+          <Balloon
+            light="#fff6cc"
+            mid="#f5c04a"
+            dark="#92590f"
+            className="bday-float absolute left-[19%] top-[34%] h-[74px] w-[44px] drop-shadow-[0_10px_18px_rgba(245,192,74,.3)]"
+            style={{ "--r": "5deg", animationDelay: "-1.6s" } as CSSProperties}
+          />
+          <GiftBox
+            className="bday-float absolute right-[9%] top-[38%] h-[78px] w-[78px] drop-shadow-[0_12px_20px_rgba(91,33,182,.45)]"
+            style={{ "--r": "4deg", animationDelay: "-2.4s" } as CSSProperties}
+          />
         </div>
 
-        <div className="relative -mt-9 px-5 pb-6 sm:px-7">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-card shadow-lg ring-4 ring-pink-500/20">
-            {celebrate ? <PartyPopper className="h-8 w-8 text-pink-500" /> : <Cake className="h-8 w-8 text-pink-500" />}
+        <div className="relative -mt-12 px-6 pb-6 sm:px-8 sm:pb-7">
+          <div className="relative mx-auto mb-4 h-[88px] w-[88px]">
+            <div className="bday-ring absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,#fff4c2,#f5c04a,#b7791f,#fde68a,#f5c04a,#fff4c2)] shadow-[0_10px_30px_-6px_rgba(183,121,31,.55)]" />
+            <div className="absolute inset-[3px] flex items-center justify-center rounded-full bg-gradient-to-b from-white to-rose-50 dark:from-zinc-900 dark:to-zinc-800">
+              {celebrate ? <GiftBox className="h-12 w-12" /> : <CakeArt className="h-14 w-14" />}
+            </div>
           </div>
 
           {celebrate ? (
             <div className="space-y-2 pb-2 text-center">
-              <h2 id="bday-title" className="text-xl font-bold">Rahmat{firstName ? `, ${firstName}` : ""}! 🎉</h2>
-              <p className="text-sm text-muted-foreground">
-                <strong className="text-foreground">{formatBirthDateLong(celebrate)}</strong> — bu kunni biz ham kutib
-                qolamiz. O‘sha kuni sizni butun jamoa bilan tabriklaymiz!
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-600">Saqlandi</p>
+              <h2 id="bday-title" className="text-2xl font-semibold tracking-tight">
+                Rahmat
+                {firstName ? (
+                  <>
+                    ,{" "}
+                    <span className="bg-gradient-to-r from-fuchsia-600 via-rose-500 to-amber-500 bg-clip-text text-transparent">
+                      {firstName}
+                    </span>
+                  </>
+                ) : null}
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                <strong className="font-semibold text-foreground">{formatBirthDateLong(celebrate)}</strong> — bu kunni biz
+                ham intiqlik bilan kutamiz. O‘sha kuni sizni butun jamoa nomidan tabriklaymiz.
               </p>
             </div>
           ) : (
             <>
-              <h2 id="bday-title" className="text-center text-xl font-bold leading-tight sm:text-2xl">
-                Tug‘ilgan kuningizni kiriting — birga nishonlaymiz!
+              <p className="text-center text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-600">
+                VAKSINA MED oilasi
+              </p>
+              <h2 id="bday-title" className="mt-2 text-center text-[22px] font-semibold leading-tight tracking-tight sm:text-2xl">
+                Tug‘ilgan kuningizni kiriting —
+                <span className="block bg-gradient-to-r from-fuchsia-600 via-rose-500 to-amber-500 bg-clip-text text-transparent">
+                  birga nishonlaymiz
+                </span>
               </h2>
-              <p className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">
-                VAKSINA MED — bu katta oila. Sizning kuningiz biz uchun ham bayram. Sanani bir marta kiriting, o‘sha kuni
-                Telegram orqali eng iliq tabriklarni yuboramiz. 💐
+              <p className="mx-auto mt-2.5 max-w-[340px] text-center text-sm leading-relaxed text-muted-foreground">
+                Siz uchun muhim kun — biz uchun ham bayram. Sanani bir marta kiriting, o‘sha kuni eng samimiy
+                tabriklarimizni yo‘llaymiz.
               </p>
 
               <div className="mt-5 grid grid-cols-[1fr_1.4fr_1.2fr] gap-2">
-                <label className="space-y-1">
+                <label className="relative block space-y-1">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Kun</span>
                   <select
                     value={day}
                     onChange={(e) => setDay(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-border bg-background px-2 text-base font-semibold outline-none focus:ring-2 focus:ring-pink-500/40"
+                    className="h-12 w-full cursor-pointer appearance-none rounded-xl border border-border/80 bg-muted/40 pl-3 pr-7 text-[15px] font-semibold outline-none transition hover:border-violet-400/60 focus:border-violet-500 focus:bg-background focus:ring-4 focus:ring-violet-500/15"
                   >
                     <option value="">—</option>
                     {Array.from({ length: maxDay }, (_, i) => String(i + 1)).map((d) => (
@@ -207,13 +280,14 @@ export function BirthdayPrompt() {
                       </option>
                     ))}
                   </select>
+                  <ChevronDown className="pointer-events-none absolute bottom-4 right-2.5 h-4 w-4 text-muted-foreground" />
                 </label>
-                <label className="space-y-1">
+                <label className="relative block space-y-1">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Oy</span>
                   <select
                     value={month}
                     onChange={(e) => setMonth(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-border bg-background px-2 text-base font-semibold outline-none focus:ring-2 focus:ring-pink-500/40"
+                    className="h-12 w-full cursor-pointer appearance-none rounded-xl border border-border/80 bg-muted/40 pl-3 pr-7 text-[15px] font-semibold outline-none transition hover:border-violet-400/60 focus:border-violet-500 focus:bg-background focus:ring-4 focus:ring-violet-500/15"
                   >
                     <option value="">—</option>
                     {MONTHS.map((m, i) => (
@@ -222,13 +296,14 @@ export function BirthdayPrompt() {
                       </option>
                     ))}
                   </select>
+                  <ChevronDown className="pointer-events-none absolute bottom-4 right-2.5 h-4 w-4 text-muted-foreground" />
                 </label>
-                <label className="space-y-1">
+                <label className="relative block space-y-1">
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Yil</span>
                   <select
                     value={year}
                     onChange={(e) => setYear(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-border bg-background px-2 text-base font-semibold outline-none focus:ring-2 focus:ring-pink-500/40"
+                    className="h-12 w-full cursor-pointer appearance-none rounded-xl border border-border/80 bg-muted/40 pl-3 pr-7 text-[15px] font-semibold outline-none transition hover:border-violet-400/60 focus:border-violet-500 focus:bg-background focus:ring-4 focus:ring-violet-500/15"
                   >
                     <option value="">—</option>
                     {years.map((y) => (
@@ -237,6 +312,7 @@ export function BirthdayPrompt() {
                       </option>
                     ))}
                   </select>
+                  <ChevronDown className="pointer-events-none absolute bottom-4 right-2.5 h-4 w-4 text-muted-foreground" />
                 </label>
               </div>
 
@@ -245,11 +321,17 @@ export function BirthdayPrompt() {
                 disabled={!valid || save.isPending}
                 onClick={submit}
                 className={cn(
-                  "mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 to-fuchsia-500 text-base font-semibold text-white shadow-lg transition active:scale-[.98] disabled:opacity-50",
-                  valid && "bday-cta",
+                  "relative mt-5 flex h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-[#2a1458] via-[#6d28d9] to-[#be185d] text-[15px] font-semibold tracking-wide text-white shadow-[0_14px_30px_-10px_rgba(109,40,217,.7)] ring-1 ring-inset ring-white/15 transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45",
                 )}
               >
-                {save.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Cake className="h-5 w-5" />}
+                {valid && !save.isPending ? (
+                  <span className="bday-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+                ) : null}
+                {save.isPending ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <Sparkle className="h-4 w-4" />
+                )}
                 Saqlash va nishonlash
               </button>
               <button

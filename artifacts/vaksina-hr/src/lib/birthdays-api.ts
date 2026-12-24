@@ -11,7 +11,7 @@ export type BirthdayPerson = {
   department: string;
   location: string;
   workplace: "ofis" | "dorixona";
-  notifyScope: "office" | "self";
+  notifyScope: "office" | "pharmacy" | "self";
   telegramLinked: boolean;
   status: string;
   birthDate: string | null;

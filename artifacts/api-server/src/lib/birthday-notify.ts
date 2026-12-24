@@ -1,7 +1,7 @@
 /**
  * Tug‘ilgan kun: har kuni 09:00 (Toshkent) dan keyin bir marta.
  * - Har bir xodimga shaxsiy Telegram tabrik.
- * - Dorixona xodimi (mudir, farmasevt, stajyor): faqat o‘ziga.
+ * - Dorixona xodimi (mudir, farmasevt, stajyor): barcha mudir, farmasevt va stajyorlarga umumiy e’lon.
  * - Ofis xodimi (koordinator va skladlar ham): barcha ofis xodimlariga bitta umumiy e’lon.
  * - Sklad xodimi: Skladlar bosh rahbariga (Omborxonada boshlig‘iga ham) eslatma.
  */
@@ -45,6 +45,7 @@ type BirthdayRow = {
   full_name: string;
   role: string;
   position: string | null;
+  location: string | null;
   birth_date: string;
 };
 
@@ -73,13 +74,17 @@ async function headUserIds(role: string): Promise<number[]> {
   return r.rows.map((x) => x.id);
 }
 
-/** Tug‘ilgan kuni faqat o‘ziga boradigan dorixona rollari */
+/** Tug‘ilgan kuni bir-biriga e’lon qilinadigan dorixona rollari */
 const PHARMACY_ROLES = ["mudir", "farmasevt", "stajyor"];
 /** Umumiy ofis e’loni olmaydigan akkauntlar */
 const NON_OFFICE_ROLES = [...PHARMACY_ROLES, "oquvchi", "admin"];
 
 export function isOfficeBirthdayRole(role?: string | null): boolean {
   return !NON_OFFICE_ROLES.includes(String(role || "").trim().toLowerCase());
+}
+
+export function isPharmacyBirthdayRole(role?: string | null): boolean {
+  return PHARMACY_ROLES.includes(String(role || "").trim().toLowerCase());
 }
 
 async function officeRecipientIds(): Promise<number[]> {
@@ -90,11 +95,31 @@ async function officeRecipientIds(): Promise<number[]> {
   return r.rows.map((x) => x.id);
 }
 
+async function pharmacyRecipientIds(): Promise<number[]> {
+  const r = await pool.query<{ id: number }>(
+    `SELECT id FROM users WHERE status = 'active' AND lower(role) = ANY($1::text[])`,
+    [PHARMACY_ROLES],
+  );
+  return r.rows.map((x) => x.id);
+}
+
+const PHARMACY_ROLE_LABEL: Record<string, string> = {
+  mudir: "Filial mudiri",
+  farmasevt: "Farmasevt",
+  stajyor: "Stajyor",
+};
+
+function pharmacyLabel(b: BirthdayRow): string {
+  const role = PHARMACY_ROLE_LABEL[b.role.toLowerCase()] || b.position || b.role;
+  const branch = String(b.location || "").replace(/\s*\|\s*gps:.*$/i, "").trim();
+  return branch ? `${b.full_name} (${role}, ${branch})` : `${b.full_name} (${role})`;
+}
+
 export async function sendBirthdayNotifications(
   ymd: string,
-): Promise<{ birthdays: number; headNotices: number; officeNotices: number }> {
+): Promise<{ birthdays: number; headNotices: number; officeNotices: number; pharmacyNotices: number }> {
   const r = await pool.query<BirthdayRow>(
-    `SELECT e.id AS employee_id, u.id AS user_id, u.full_name, u.role, e.position, e.birth_date
+    `SELECT e.id AS employee_id, u.id AS user_id, u.full_name, u.role, e.position, e.location, e.birth_date
        FROM employees e
        JOIN users u ON u.id = e.user_id
       WHERE u.status = 'active'
@@ -106,9 +131,11 @@ export async function sendBirthdayNotifications(
   const year = Number(ymd.slice(0, 4));
   let headNotices = 0;
   const officeBirthdays: BirthdayRow[] = [];
+  const pharmacyBirthdays: BirthdayRow[] = [];
   const headNotified = new Set<string>();
   for (const row of r.rows) {
     if (isOfficeBirthdayRole(row.role)) officeBirthdays.push(row);
+    if (isPharmacyBirthdayRole(row.role)) pharmacyBirthdays.push(row);
     const age = year - Number(row.birth_date.slice(0, 4));
     await notifyUser({
       userId: row.user_id,
@@ -158,7 +185,27 @@ export async function sendBirthdayNotifications(
       officeNotices += 1;
     }
   }
-  return { birthdays: r.rows.length, headNotices, officeNotices };
+
+  let pharmacyNotices = 0;
+  if (pharmacyBirthdays.length) {
+    for (const recipientId of await pharmacyRecipientIds()) {
+      const others = pharmacyBirthdays.filter((b) => b.user_id !== recipientId);
+      if (!others.length) continue;
+      const names = others.map(pharmacyLabel).join(", ");
+      await notifyUser({
+        userId: recipientId,
+        title: "Bugun tug‘ilgan kun!",
+        text:
+          others.length === 1
+            ? `🎉 Bugun hamkasbimiz ${names} tug‘ilgan kuni! Keling, birga tabriklaymiz.`
+            : `🎉 Bugun hamkasblarimiz ${names} tug‘ilgan kuni! Keling, birga tabriklaymiz.`,
+        type: "birthday_pharmacy",
+        linkUrl: "/dashboard",
+      });
+      pharmacyNotices += 1;
+    }
+  }
+  return { birthdays: r.rows.length, headNotices, officeNotices, pharmacyNotices };
 }
 
 let running = false;

@@ -14,6 +14,18 @@ import {
   type BirthdayPerson,
 } from "@/lib/birthdays-api";
 
+const NOTIFY_SCOPE_SHORT: Record<BirthdayPerson["notifyScope"], string> = {
+  office: "O‘ziga + barcha ofisga",
+  pharmacy: "O‘ziga + mudir, farmasevt, stajyor",
+  self: "Faqat o‘ziga",
+};
+
+const NOTIFY_SCOPE_EXPORT: Record<BirthdayPerson["notifyScope"], string> = {
+  office: "O‘ziga tabrik + barcha ofis xodimlariga e’lon",
+  pharmacy: "O‘ziga tabrik + barcha mudir, farmasevt va stajyorlarga e’lon",
+  self: "Faqat o‘ziga",
+};
+
 type Filter = "all" | "filled" | "missing" | "week";
 type Place = "all" | "ofis" | "dorixona";
 
@@ -94,7 +106,7 @@ function downloadCsv(rows: BirthdayPerson[]) {
       r.department,
       r.workplace === "ofis" ? "Ofis" : "Dorixona",
       r.birthDate ? formatBirthDate(r.birthDate) : "",
-      r.notifyScope === "office" ? "Barcha ofis xodimlariga" : "Faqat o‘ziga",
+      NOTIFY_SCOPE_EXPORT[r.notifyScope],
       r.telegramLinked ? "Ulangan" : "Ulanmagan",
     ]
       .map(esc)
@@ -210,7 +222,8 @@ export default function AdminTugilganKunlarPage() {
 
       <section className="rounded-2xl border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
         <strong className="text-foreground">Xabar tartibi (har kuni 09:00):</strong> dorixona xodimlari (mudir, farmasevt,
-        stajyor) — tabrik faqat o‘ziga. Ofis xodimlari (koordinatorlar va skladlar ham) — o‘ziga tabrik va barcha ofis
+        stajyor) — o‘ziga tabrik va barcha mudir, farmasevt, stajyorlarga filiali ko‘rsatilgan «Bugun hamkasbimiz
+        tug‘ilgan kuni» xabari. Ofis xodimlari (koordinatorlar va skladlar ham) — o‘ziga tabrik va barcha ofis
         xodimlariga «Bugun hamkasbimiz tug‘ilgan kuni» xabari. Sklad xodimlari haqida Skladlar bosh rahbariga alohida eslatma.
       </section>
 
@@ -297,8 +310,14 @@ export default function AdminTugilganKunlarPage() {
                     <td className="px-3 py-2.5">
                       <BirthCell row={p} />
                     </td>
-                    <td className="px-3 py-2.5 text-xs text-muted-foreground">
-                      {p.notifyScope === "office" ? "O‘ziga + barcha ofisga" : "Faqat o‘ziga"}
+                    <td
+                      className={cn(
+                        "px-3 py-2.5 text-xs",
+                        p.notifyScope === "pharmacy" ? "font-medium text-teal-700 dark:text-teal-300" : "text-muted-foreground",
+                      )}
+                      title={NOTIFY_SCOPE_EXPORT[p.notifyScope]}
+                    >
+                      {NOTIFY_SCOPE_SHORT[p.notifyScope]}
                     </td>
                     <td className="px-3 py-2.5">
                       {p.telegramLinked ? (

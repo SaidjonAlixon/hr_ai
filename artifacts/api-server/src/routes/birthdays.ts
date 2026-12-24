@@ -11,7 +11,7 @@ import { ROLE_LABEL_UZ } from "../lib/dept-staff";
 import { isPharmacyStaffRow } from "../lib/staff-directory";
 import { tashkentYmd } from "../lib/employment-span";
 import { BIRTH_DATE_INVALID_MESSAGE, daysUntilBirthday, normalizeBirthDate } from "../lib/birth-date";
-import { isOfficeBirthdayRole } from "../lib/birthday-notify";
+import { isOfficeBirthdayRole, isPharmacyBirthdayRole } from "../lib/birthday-notify";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -124,7 +124,11 @@ router.get("/admin/birthdays", requireAuth, async (req: AuthRequest, res): Promi
           department: u.departmentName || "",
           location: emp.location || "",
           workplace: pharmacy ? ("dorixona" as const) : ("ofis" as const),
-          notifyScope: isOfficeBirthdayRole(role) && !pharmacy ? "office" : "self",
+          notifyScope: isPharmacyBirthdayRole(role)
+            ? ("pharmacy" as const)
+            : isOfficeBirthdayRole(role) && !pharmacy
+              ? ("office" as const)
+              : ("self" as const),
           telegramLinked: Boolean(u.telegramId),
           status: u.status,
           birthDate: emp.birthDate,
